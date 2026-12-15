@@ -46,3 +46,4 @@
 - Dashboard messages render only through the shared HaloNotification (bottom-right, 5s hover-pausable) and finished tasks through CompletionScreen (auto-closing, no buttons), so feedback never shifts page content.
 
 - The Namaskar greeting plays full-screen once per fresh site load (SiteIntro in __root); real loading states reuse the same LoadingScreen with a progress bar, so first impressions and loading feel identical.
+- The database is the user-owned Supabase project; schema changes go only through the migration tool, and JSON columns that cannot be empty are typed `NonNullable<Json>`, so writes cast to that.

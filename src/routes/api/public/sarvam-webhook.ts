@@ -53,7 +53,7 @@ export const Route = createFileRoute('/api/public/sarvam-webhook')({
         await db.from('checkin_sessions').update({
           call_status: status === 'completed' && !hasCaregiver ? 'completed_no_transcript' : status,
           failure_code: status === 'completed' ? (hasCaregiver ? null : 'no_caregiver_transcript') : (p.status ?? 'unknown'),
-          transcript: evidence.length ? (evidence as Json) : s.transcript,
+          transcript: evidence.length ? (evidence as NonNullable<Json>) : s.transcript,
           summary: summaryJson as Json,
           completed_at: new Date().toISOString(),
           status: status === 'completed' && hasCaregiver ? s.status : 'incomplete',
