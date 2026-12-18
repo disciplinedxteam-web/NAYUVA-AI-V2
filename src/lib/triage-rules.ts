@@ -40,9 +40,11 @@ export const SIGNS = {
 export type Sign = keyof typeof SIGNS;
 export type Facts = {
   temperatureC: number | null; feeds24h: number | null; wetDiapers24h: number | null; weightKg: number | null;
+  /** Date the weight was measured (YYYY-MM-DD), only when the caregiver said when. */
+  weightDate: string | null;
   signs: Record<Sign, Tri>; vaccination: { birth: Tri; sixWeek: Tri };
 };
-export type TriageContext = { day: number; birthWeight?: number | undefined; vaccinesDue?: { birth: boolean; sixWeek: boolean } | undefined };
+export type TriageContext = { day: number; birthWeight?: number | undefined; /** Baby's age in days when the stated weight was measured; unknown when no date was given. */ weightAgeDays?: number | undefined; vaccinesDue?: { birth: boolean; sixWeek: boolean } | undefined };
 
 const tri = (v: unknown): Tri => { const s = typeof v === 'string' ? v.trim().toLowerCase() : v === true ? 'yes' : v === false ? 'no' : ''; return s === 'yes' || s === 'given' ? 'yes' : s === 'no' || s === 'not given' ? 'no' : 'unknown'; };
 const num = (v: unknown) => { const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN; return Number.isFinite(n) ? n : null; };
@@ -52,12 +54,16 @@ export function celsius(v: unknown): number | null { let n = num(v); if (n === n
 export function kilograms(v: unknown): number | null { let n = num(v); if (n === null) return null; if (n > 20) n /= 1000; return n >= 0.5 && n <= 10 ? Math.round(n * 100) / 100 : null; }
 const count = (v: unknown) => { const n = num(v); return n !== null && n >= 0 && n <= 40 ? Math.round(n) : null; };
 
-/** Reads the extractor's reply. Returns null when no facts were extracted, so a check-in is never silently Routine. */
+/** Reads the extractor's reply. Returns null when nothing usable was extracted (no number and no clear yes/no),
+ * so a check-in whose answers could not be read is never silently Routine. */
 export function normalizeFacts(raw: unknown): Facts | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>, s = (o['signs'] && typeof o['signs'] === 'object' ? o['signs'] : {}) as Record<string, unknown>, v = (o['vaccination'] && typeof o['vaccination'] === 'object' ? o['vaccination'] : {}) as Record<string, unknown>;
   const signs = Object.fromEntries((Object.keys(SIGNS) as Sign[]).map((k) => [k, tri(s[k])])) as Record<Sign, Tri>;
-  return { temperatureC: celsius(o['temperatureC'] ?? o['temperature']), feeds24h: count(o['feeds24h']), wetDiapers24h: count(o['wetDiapers24h']), weightKg: kilograms(o['weightKg'] ?? o['weight']), signs, vaccination: { birth: tri(v['birth']), sixWeek: tri(v['sixWeek']) } };
+  const date = typeof o['weightDate'] === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o['weightDate'].trim()) ? o['weightDate'].trim() : null;
+  const f: Facts = { temperatureC: celsius(o['temperatureC'] ?? o['temperature']), feeds24h: count(o['feeds24h']), wetDiapers24h: count(o['wetDiapers24h']), weightKg: kilograms(o['weightKg'] ?? o['weight']), weightDate: date, signs, vaccination: { birth: tri(v['birth']), sixWeek: tri(v['sixWeek']) } };
+  const usable = [f.temperatureC, f.feeds24h, f.wetDiapers24h, f.weightKg].some((n) => n !== null) || [...Object.values(f.signs), f.vaccination.birth, f.vaccination.sixWeek].some((t) => t !== 'unknown');
+  return usable ? f : null;
 }
 
 type Level = Exclude<CardPriority, 'Routine'>;
@@ -115,7 +121,7 @@ export const TRIAGE_RULES: TriageRule[] = [
   // Skin
   rule('pustules', 'Skin', R, 'Pus-filled spots on the skin', yes('skinPustules')),
   // Weight and growth
-  rule('weight-below-birth', 'Weight and growth', R, 'Weight below birth weight after day 14', (f, c) => f.weightKg !== null && !!c.birthWeight && c.day >= 14 && f.weightKg < c.birthWeight),
+  rule('weight-below-birth', 'Weight and growth', R, 'Weight below birth weight after day 14', (f, c) => f.weightKg !== null && !!c.birthWeight && c.weightAgeDays !== undefined && c.weightAgeDays >= 14 && f.weightKg < c.birthWeight),
   // Vaccination
   rule('vaccine-birth', 'Vaccination', R, 'Birth vaccinations not yet given', (f, c) => !!c.vaccinesDue?.birth && f.vaccination.birth === 'no'),
   rule('vaccine-six-week', 'Vaccination', R, 'Six-week vaccinations not yet given', (f, c) => !!c.vaccinesDue?.sixWeek && f.vaccination.sixWeek === 'no'),
@@ -142,9 +148,10 @@ export function triageCard(card: CareCard, facts: Facts | null, context: TriageC
   return {
     ...card, priority: final, priorityReason: reason.slice(0, 300), rules: labels.slice(0, 8).map((l) => l.slice(0, 90)),
     ...(facts.weightKg !== null ? { weightKg: facts.weightKg } : {}),
+    ...(facts.weightKg !== null && facts.weightDate ? { weightDate: facts.weightDate } : {}),
     ...(Object.keys(vaccination).length ? { vaccination } : {}),
   };
 }
 
 /** Instruction for the extractor: facts only, never a category. */
-export const FACTS_PROMPT = `Also extract "facts" from what the caregiver said. Never guess: use null or "unknown" when something was not clearly stated. temperatureC = the measured temperature as a number in Celsius (convert Fahrenheit), else null. feeds24h = number of feeds in the last 24 hours, else null. wetDiapers24h = number of wet diapers in the last 24 hours, else null. weightKg = the baby's stated weight in kilograms (convert grams), else null. signs = for each key, "yes" only if the caregiver clearly reported it now, "no" if they clearly said it is not happening, "unknown" if it was not discussed: ${(Object.entries(SIGNS) as [Sign, string][]).map(([k, d]) => `${k} (${d})`).join('; ')}. vaccination = {"birth": "yes" if the caregiver said the birth vaccinations were given, "no" if they said not yet, else "unknown"; "sixWeek": the same for the six-week vaccinations}.`;
+export const FACTS_PROMPT = `Also extract "facts" from what the caregiver said. Never guess: use null or "unknown" when something was not clearly stated. temperatureC = the measured temperature as a number in Celsius (convert Fahrenheit), else null. feeds24h = number of feeds in the last 24 hours, else null. wetDiapers24h = number of wet diapers in the last 24 hours, else null. weightKg = the baby's stated weight in kilograms (convert grams), else null. weightDate = the date that weight was measured as YYYY-MM-DD, only if the caregiver said when (work out "today", "yesterday" or a weekday from the given today date), else null. signs = for each key, "yes" only if the caregiver clearly reported it now, "no" if they clearly said it is not happening, "unknown" if it was not discussed: ${(Object.entries(SIGNS) as [Sign, string][]).map(([k, d]) => `${k} (${d})`).join('; ')}. vaccination = {"birth": "yes" if the caregiver said the birth vaccinations were given, "no" if they said not yet, else "unknown"; "sixWeek": the same for the six-week vaccinations}.`;

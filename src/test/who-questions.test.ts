@@ -45,6 +45,14 @@ describe('WHO-based Svara questions', () => {
     expect(brief).toContain('[Caregiver concerns]');
     expect(brief).toContain('Never diagnose');
   });
+  it('keeps the danger signs and the final question even with many conditions', () => {
+    for (const conditions of [['Neonatal Jaundice', 'Neonatal Sepsis', 'Respiratory Distress Syndrome', 'Apnea of Prematurity'], ['Neonatal Jaundice', 'Neonatal Sepsis', 'Respiratory Distress Syndrome', 'Neonatal Seizures', 'Necrotizing Enterocolitis (NEC)', 'Congenital Hypothyroidism', 'Umbilical Cord Infection (Omphalitis)', 'Neonatal Anemia']]) for (const dob of ['2026-09-09', '2026-10-10', '2026-10-19']) {
+      const brief = svaraBrief({ dob, babyName: 'Aarav', neonatalConditions: conditions, language: 'हिन्दी' }, now, [], {}, 3760);
+      expect(brief.length, dob).toBeLessThanOrEqual(3760);
+      for (const q of todaysCheckin({ dob, neonatalConditions: conditions }, now).questions.filter((x) => ['feeding-well', 'convulsions', 'fast-breathing', 'chest-indrawing', 'moves-independently', 'hot-cold', 'temp-reading', 'yellow-palms'].includes(x.key ?? ''))) expect(brief, q.key).toContain(q.text.slice(-40));
+      expect(brief).toContain('[Vaccination]'); expect(brief).toContain('[Caregiver concerns] Before we finish');
+    }
+  });
 });
 
 describe('vaccination reminders', () => {

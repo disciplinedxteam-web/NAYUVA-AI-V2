@@ -20,6 +20,8 @@ export const careCardSchema = z.object({
   /** Svara only: triage rules that decided the category, the weight the caregiver stated, and vaccinations they confirmed. */
   rules: z.array(z.string().max(90)).max(8).optional(),
   weightKg: z.number().min(0.5).max(10).optional(),
+  /** Date the stated weight was measured; absent when the caregiver did not say. */
+  weightDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   vaccination: z.object({ birth: z.boolean().optional(), sixWeek: z.boolean().optional() }).optional(),
 });
 export type CareTopic = z.infer<typeof topicSchema>;

@@ -46,7 +46,6 @@
 - Dashboard messages render only through the shared HaloNotification (bottom-right, 5s hover-pausable) and finished tasks through CompletionScreen (auto-closing, no buttons), so feedback never shifts page content.
 
 - The Namaskar greeting plays full-screen once per fresh site load (SiteIntro in __root); real loading states reuse the same LoadingScreen with a progress bar, so first impressions and loading feel identical.
-- The database is the user-owned Supabase project; schema changes go only through the migration tool, and non-empty JSON columns are typed `NonNullable<Json>`.
+- Database is the user's Supabase; schema changes only via the migration tool; non-empty JSON columns are `NonNullable<Json>`.
 - Retire a feature's table, server code and UI together.
-- Nurses and doctors share the care-team capability, split by the session's staff profile; admins have their own, rejected by patient-data checks.
-- Svara's card category comes only from the fixed rules in triage-rules (the model extracts stated facts, never a category), and daily questions come from the WHO-based bank with keys so an overlap is asked once; this keeps triage predictable and testable.
+- Nurses and doctors share the care-team capability, split by staff profile; admins are rejected by patient-data checks.

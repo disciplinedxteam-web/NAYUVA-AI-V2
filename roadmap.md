@@ -7,7 +7,7 @@
 - [x] Language choice inside both Svara buttons
 - [x] Care Plan: topics-only protocol table and Vaccinations step with Svara reminders
 - [x] Tests (150 pass) and on-screen check of cards, chart, Care Plan steps and language picker
-- [ ] Apply the code review findings for this change — the review was still running when work stopped (report: /tmp/review-checks/findings.md)
+- [x] Code review findings applied: question list always fits the agent limit, weights are dated only when the caregiver says when, unreadable answers never give a Routine card
 - [ ] Record a weight from the chart on screen and confirm the new point appears — not yet tried, to avoid adding test data
 - [ ] A real Svara conversation end to end with the new questions, category and language — needs a live call
 - [ ] Neonatal clinician sign-off on the question wording and triage thresholds; check the weight reference values against the official WHO tables

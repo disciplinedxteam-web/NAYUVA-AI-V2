@@ -32,12 +32,13 @@ export async function buildSvaraVariables(db: Db, babyId: string, checkinId: str
   const history = ((answers ?? []) as { topic: string; original_text: string | null }[]).filter((a) => a.original_text).slice(0, 3).map((a) => `${a.topic}: "${a.original_text!.slice(0, 120)}"`).join('; ');
   const last = previous.filter((t) => t.status !== 'Not discussed').slice(0, 4).map((t) => `${t.title}: ${t.finding.slice(0, 100)}`).join('; ');
   // The agent variable is capped; the question list is never the part that gets cut.
-  const brief = svaraBrief(p, Date.now(), previous, vaccinated, 3760)
+  const prefix = `${returning ? 'returning' : 'first'} check-in.\n`;
+  const brief = svaraBrief(p, Date.now(), previous, vaccinated, 3800 - prefix.length)
     + (last ? `\nLast check-in (for context, ask what changed): ${last}` : '')
     + (history ? `\nPrevious caregiver answers: ${history}` : '');
   return {
     // `session_type` is a registered variable on the published agent, so it is the one channel guaranteed to reach it.
-    session_type: `${returning ? 'returning' : 'first'} check-in.\n${brief}`.slice(0, 3800),
+    session_type: `${prefix}${brief}`.slice(0, 3800),
     day_of_life: String(today.day),
     opening_line: today.opening,
     questions_to_ask: brief.slice(0, 3800),

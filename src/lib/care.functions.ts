@@ -166,15 +166,23 @@ export const confirmSvaraSession=createServerFn({method:'POST'}).inputValidator(
 /** Shared Svara draft (browser + phone). The model only writes the topic summary and extracts what the caregiver said;
  * the Priority / Review / Routine category is decided by the fixed rules in triage-rules, never by the model. */
 export async function draftSvaraSummary(transcript:{role:string;content:string}[],plan:unknown){
- const {sarvamChat,parseJsonObject}=await import('./sarvam.server');const {normalizeCard}=await import('./care-card');const {FACTS_PROMPT,normalizeFacts,triageCard}=await import('./triage-rules');const {babyDay}=await import('./day-protocol');const {vaccinesDue}=await import('./vaccination');
+ const {sarvamChat,parseJsonObject}=await import('./sarvam.server');const {normalizeCard}=await import('./care-card');const {FACTS_PROMPT,normalizeFacts,triageCard}=await import('./triage-rules');const {babyDay}=await import('./day-protocol');const {vaccinesDue}=await import('./vaccination');const {ageInDays,indiaDate}=await import('./growth-data');
  const p=((plan??{}) as Record<string,unknown>);const topics=p['categories']??[];
- const out=await sarvamChat([{role:'system',content:'You turn a newborn home check-in transcript into a structured Health Card. Use ONLY what the caregiver (role user) said; never invent answers, diagnose or recommend treatment. Make one topic ONLY for each care topic that was actually asked about and answered in this transcript (use the care topic name as title, max 4 words); never add a topic that was not talked about, and add "Caregiver concerns" only if the caregiver raised one. finding = a compact, specific topic-wise summary retaining reported amounts, frequencies, dates and changes (up to 200 characters); never a general paragraph. status = "Normal" when the caregiver reported nothing unusual, "Concern" when they reported a problem, change or worry. Never output a topic with status "Not discussed"; omit it instead. quote = the caregiver\'s own short words. Do NOT decide a priority or category; fixed rules do that. summary = a 2-4 sentence concluding paragraph that synthesises the stated facts only (no new findings, diagnoses or advice). '+FACTS_PROMPT+' Reply JSON only: {"topics":[{"title":string,"finding":string,"status":string,"quote":string}],"summary":string,"facts":{"temperatureC":number|null,"feeds24h":number|null,"wetDiapers24h":number|null,"weightKg":number|null,"signs":{[key]:"yes"|"no"|"unknown"},"vaccination":{"birth":string,"sixWeek":string}}}.'},{role:'user',content:JSON.stringify({careTopics:topics,transcript}).slice(0,20000)}],{maxTokens:2200});
+ const out=await sarvamChat([{role:'system',content:'You turn a newborn home check-in transcript into a structured Health Card. Use ONLY what the caregiver (role user) said; never invent answers, diagnose or recommend treatment. Make one topic ONLY for each care topic that was actually asked about and answered in this transcript (use the care topic name as title, max 4 words); never add a topic that was not talked about, and add "Caregiver concerns" only if the caregiver raised one. finding = a compact, specific topic-wise summary retaining reported amounts, frequencies, dates and changes (up to 200 characters); never a general paragraph. status = "Normal" when the caregiver reported nothing unusual, "Concern" when they reported a problem, change or worry. Never output a topic with status "Not discussed"; omit it instead. quote = the caregiver\'s own short words. Do NOT decide a priority or category; fixed rules do that. summary = a 2-4 sentence concluding paragraph that synthesises the stated facts only (no new findings, diagnoses or advice). '+FACTS_PROMPT+' Reply JSON only: {"topics":[{"title":string,"finding":string,"status":string,"quote":string}],"summary":string,"facts":{"temperatureC":number|null,"feeds24h":number|null,"wetDiapers24h":number|null,"weightKg":number|null,"weightDate":string|null,"signs":{[key]:"yes"|"no"|"unknown"},"vaccination":{"birth":string,"sixWeek":string}}}.'},{role:'user',content:JSON.stringify({today:indiaDate(Date.now()),careTopics:topics,transcript}).slice(0,20000)}],{maxTokens:2200});
  const raw=parseJsonObject(out) as Record<string,unknown>|null;
  // The model's own category is ignored: start from Routine and let the rules and reported concerns raise it.
  const base=normalizeCard({...(raw??{}),priority:'Routine'});
  // Without a date of birth the day-specific rules (first 24 hours, after day 14) cannot apply.
  const day=typeof p['dob']==='string'&&p['dob']?babyDay(p['dob']):2;const selected=Array.isArray(p['vaccinations'])?(p['vaccinations'] as string[]):undefined;const due=vaccinesDue(selected,day);
- const card=triageCard(base,normalizeFacts(raw?.['facts']),{day,birthWeight:typeof p['birthWeight']==='number'?p['birthWeight']:undefined,vaccinesDue:{birth:due.birth,sixWeek:due.sixWeek}});
+ const facts=normalizeFacts(raw?.['facts']);
+ if(facts){
+  // A weight is dated only when the caregiver said when it was measured, and never before birth or in the future.
+  const age=facts.weightDate&&typeof p['dob']==='string'?ageInDays(p['dob'],facts.weightDate):NaN;if(!Number.isFinite(age)||age<0||(facts.weightDate??'')>indiaDate(Date.now()))facts.weightDate=null;
+  // A yes to the Day 41 reminder is not a confirmation that the six-week doses were given.
+  if(day<42)facts.vaccination.sixWeek='unknown';
+ }
+ const weightAge=facts?.weightDate&&typeof p['dob']==='string'?ageInDays(p['dob'],facts.weightDate):undefined;
+ const card=triageCard(base,facts,{day,birthWeight:typeof p['birthWeight']==='number'?p['birthWeight']:undefined,weightAgeDays:weightAge,vaccinesDue:{birth:due.birth,sixWeek:due.sixWeek}});
  return {summary:JSON.stringify(card),card,observations:[] as string[],missingInformation:[] as string[]};
 }
 const sttLangs=['unknown','en-IN','hi-IN','bn-IN','gu-IN','kn-IN','ml-IN','mr-IN','od-IN','pa-IN','ta-IN','te-IN'] as const;
@@ -200,7 +208,8 @@ export const getGrowth=createServerFn({method:'POST'}).inputValidator(z.object({
  const {db,role}=await authorized();const b=await babyAccess(db,data.babyId);const p=b.plan as unknown as import('./care-domain').CarePlan;
  const {data:cards,error}=await db.from('health_cards').select('summary_text,created_at').eq('baby_id',b.id).order('created_at',{ascending:false}).limit(200);check(error);
  const {parseCard}=await import('./care-card');const {weightPoints,indiaDate}=await import('./growth-data');
- const checkins=(cards??[]).flatMap(c=>{const kg=parseCard(c.summary_text)?.weightKg;return kg?[{date:indiaDate(c.created_at),kg}]:[];});
+ // A weight the caregiver stated without saying when it was measured is not plotted: its age would be a guess.
+ const checkins=(cards??[]).flatMap(c=>{const k=parseCard(c.summary_text);return k?.weightKg&&k.weightDate?[{date:k.weightDate,kg:k.weightKg}]:[];});
  return {babyName:b.baby_name,sex:p.sex,dob:p.dob,canRecord:role==='care-team',today:indiaDate(Date.now()),points:weightPoints({dob:p.dob,birthWeight:Number(p.birthWeight),checkins,log:(p.weightLog??[]).map(w=>({date:w.date,kg:w.kg}))})};
 });
 /** Doctors and nurses can add a measured weight; it is stored with the baby's Care Plan and never replaces earlier entries. */

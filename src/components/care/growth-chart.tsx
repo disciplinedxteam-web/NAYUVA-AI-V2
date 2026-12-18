@@ -49,7 +49,7 @@ export function GrowthChart({ sex, points }: { sex: GrowthSex; points: WeightPoi
     {focus && ref ? <dl className="growth-compare">
       <div><dt>{active === null ? 'Latest recorded weight' : 'Selected measurement'}</dt><dd>{focus.kg} kg <small>{longDate(focus.date)} · Day {focus.day} · {focus.source}</small></dd></div>
       <div><dt>WHO median, day {ref.day} reference</dt><dd>{ref.values[3]} kg <small>Range −2 SD to +2 SD: {ref.values[1]}–{ref.values[5]} kg</small></dd></div>
-    </dl> : <p className="growth-empty">No weight has been recorded yet. Weights appear here when the caregiver tells Svara the baby’s weight or the care team records one.</p>}
+    </dl> : <p className="growth-empty">No weight has been recorded yet. Weights appear here when the caregiver tells Svara the baby’s weight and the date it was measured, or the care team records one.</p>}
     {later > 0 && <p className="growth-note">{later} later {later === 1 ? 'measurement is' : 'measurements are'} after day 42 and outside this chart.</p>}
     <p className="growth-note">Reference: WHO Child Growth Standards, weight-for-age, weekly values from birth to 42 days. Only recorded weights are plotted; nothing is estimated between them.</p>
   </div>;

@@ -1,0 +1,1 @@
+- Svara's card category comes only from the fixed rules in triage-rules (the model extracts stated facts, never a category), and daily questions come from the WHO-based bank with keys so an overlap is asked once; this keeps triage predictable and testable.

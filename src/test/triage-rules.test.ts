@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { TRIAGE_RULES, celsius, evaluateTriage, kilograms, normalizeFacts, triageCard, type Facts } from '@/lib/triage-rules';
 import { normalizeCard, parseCard } from '@/lib/care-card';
 
-const facts = (o: Record<string, unknown> = {}): Facts => normalizeFacts({ signs: {}, ...o })!;
+// A reply always carries at least one clear answer; an empty one is "not extracted".
+const facts = (o: Record<string, unknown> = {}): Facts => normalizeFacts({ ...o, signs: { hoarseCry: 'no', ...((o['signs'] as object) ?? {}) } })!;
 const ctx = { day: 5 };
 const priority = (o: Record<string, unknown>, c = ctx) => evaluateTriage(facts(o), c).priority;
 const normal = () => normalizeCard({ priority: 'Routine', topics: [{ title: 'Feeding', finding: '9 feeds', status: 'Normal' }] });
@@ -45,8 +46,10 @@ describe('Svara triage rules', () => {
   });
   it('flags a missed vaccination and weight below birth weight after day 14', () => {
     expect(evaluateTriage(facts({ vaccination: { birth: 'no' } }), { day: 3, vaccinesDue: { birth: true, sixWeek: false } }).priority).toBe('Review Needed');
-    expect(evaluateTriage(facts({ weightKg: 2.9 }), { day: 15, birthWeight: 3.1 }).priority).toBe('Review Needed');
-    expect(evaluateTriage(facts({ weightKg: 2.9 }), { day: 6, birthWeight: 3.1 }).priority).toBe('Routine');
+    expect(evaluateTriage(facts({ weightKg: 2.9 }), { day: 15, birthWeight: 3.1, weightAgeDays: 14 }).priority).toBe('Review Needed');
+    expect(evaluateTriage(facts({ weightKg: 2.9 }), { day: 15, birthWeight: 3.1, weightAgeDays: 5 }).priority).toBe('Routine');
+    // Without a measurement date the weight's age is unknown, so the rule does not fire.
+    expect(evaluateTriage(facts({ weightKg: 2.9 }), { day: 15, birthWeight: 3.1 }).priority).toBe('Routine');
     expect(kilograms(3200)).toBe(3.2);
   });
   it('ignores things the caregiver denied or did not mention', () => {
@@ -59,8 +62,8 @@ describe('Svara triage rules', () => {
 
 describe('card category from the rules', () => {
   it('names the rules that decided the category and keeps the stated weight and vaccination', () => {
-    const c = triageCard(normal(), facts({ temperatureC: 38.2, weightKg: 3.4, vaccination: { birth: 'yes' } }), ctx);
-    expect(c).toMatchObject({ priority: 'Priority Review', priorityReason: 'Temperature above 37.5 °C', rules: ['Temperature above 37.5 °C'], weightKg: 3.4, vaccination: { birth: true } });
+    const c = triageCard(normal(), facts({ temperatureC: 38.2, weightKg: 3.4, weightDate: '2026-10-12', vaccination: { birth: 'yes' } }), ctx);
+    expect(c).toMatchObject({ priority: 'Priority Review', priorityReason: 'Temperature above 37.5 °C', rules: ['Temperature above 37.5 °C'], weightKg: 3.4, weightDate: '2026-10-12', vaccination: { birth: true } });
     expect(parseCard(JSON.stringify(c))).toMatchObject({ weightKg: 3.4, vaccination: { birth: true } });
   });
   it('stays Routine when all is normal, and never when a concern was reported or the answers could not be read', () => {
@@ -68,5 +71,7 @@ describe('card category from the rules', () => {
     const worried = normalizeCard({ priority: 'Routine', topics: [{ title: 'Caregiver concerns', finding: 'Worried about crying', status: 'Concern' }] });
     expect(triageCard(worried, facts(), ctx).priority).toBe('Review Needed');
     expect(triageCard(normal(), null, ctx).priority).toBe('Review Needed');
+    // An empty or unreadable facts reply counts as not extracted.
+    for (const empty of [{}, { signs: {} }, { signs: { chest_indrawing: 'yes' } }, { temperatureC: null, signs: { grunting: 'maybe' } }]) expect(triageCard(normal(), normalizeFacts(empty), ctx).priority).toBe('Review Needed');
   });
 });
