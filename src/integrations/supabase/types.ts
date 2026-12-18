@@ -152,6 +152,7 @@ export type Database = {
       }
       care_profiles: {
         Row: {
+          assigned_doctor_id: string | null
           baby_name: string
           caregiver_name: string
           created_at: string
@@ -164,6 +165,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          assigned_doctor_id?: string | null
           baby_name: string
           caregiver_name: string
           created_at?: string
@@ -175,6 +177,7 @@ export type Database = {
           workspace?: string
         }
         Update: {
+          assigned_doctor_id?: string | null
           baby_name?: string
           caregiver_name?: string
           created_at?: string
@@ -185,7 +188,15 @@ export type Database = {
           updated_at?: string
           workspace?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "care_profiles_assigned_doctor_id_fkey"
+            columns: ["assigned_doctor_id"]
+            isOneToOne: false
+            referencedRelation: "clinical_staff"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       caregiver_responses: {
         Row: {
@@ -378,11 +389,46 @@ export type Database = {
           },
         ]
       }
+      clinical_staff: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+          phone: string
+          role: string
+          title: string
+          workspace: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+          phone?: string
+          role: string
+          title?: string
+          workspace?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+          phone?: string
+          role?: string
+          title?: string
+          workspace?: string
+        }
+        Relationships: []
+      }
       demo_sessions: {
         Row: {
           caregiver_profile_id: string | null
           expires_at: string
           role: string
+          staff_id: string | null
           token_hash: string
         }
         ComputedFields: never
@@ -390,12 +436,14 @@ export type Database = {
           caregiver_profile_id?: string | null
           expires_at: string
           role: string
+          staff_id?: string | null
           token_hash: string
         }
         Update: {
           caregiver_profile_id?: string | null
           expires_at?: string
           role?: string
+          staff_id?: string | null
           token_hash?: string
         }
         Relationships: [
@@ -404,6 +452,13 @@ export type Database = {
             columns: ["caregiver_profile_id"]
             isOneToOne: false
             referencedRelation: "care_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "demo_sessions_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "clinical_staff"
             referencedColumns: ["id"]
           },
         ]
@@ -475,6 +530,7 @@ export type Database = {
           caregiver_name: string | null
           category: string
           created_at: string
+          escalated_to: string | null
           id: string
           observation: string
           plan_snapshot: Json | null
@@ -482,11 +538,15 @@ export type Database = {
           quote: string
           review_note: string
           reviewed: boolean
+          reviewed_by: string | null
           scheduled_for: string | null
           scoring_result: Json | null
           session_id: string | null
           summary_text: string | null
           summary_version: number
+          triage_status: string
+          triaged_at: string | null
+          triaged_by: string | null
           workflow_status: string
         }
         ComputedFields: never
@@ -495,6 +555,7 @@ export type Database = {
           caregiver_name?: string | null
           category: string
           created_at?: string
+          escalated_to?: string | null
           id?: string
           observation: string
           plan_snapshot?: Json | null
@@ -502,11 +563,15 @@ export type Database = {
           quote: string
           review_note?: string
           reviewed?: boolean
+          reviewed_by?: string | null
           scheduled_for?: string | null
           scoring_result?: Json | null
           session_id?: string | null
           summary_text?: string | null
           summary_version?: number
+          triage_status?: string
+          triaged_at?: string | null
+          triaged_by?: string | null
           workflow_status?: string
         }
         Update: {
@@ -514,6 +579,7 @@ export type Database = {
           caregiver_name?: string | null
           category?: string
           created_at?: string
+          escalated_to?: string | null
           id?: string
           observation?: string
           plan_snapshot?: Json | null
@@ -521,11 +587,15 @@ export type Database = {
           quote?: string
           review_note?: string
           reviewed?: boolean
+          reviewed_by?: string | null
           scheduled_for?: string | null
           scoring_result?: Json | null
           session_id?: string | null
           summary_text?: string | null
           summary_version?: number
+          triage_status?: string
+          triaged_at?: string | null
+          triaged_by?: string | null
           workflow_status?: string
         }
         Relationships: [
@@ -534,6 +604,27 @@ export type Database = {
             columns: ["baby_id"]
             isOneToOne: false
             referencedRelation: "care_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "health_cards_escalated_to_fkey"
+            columns: ["escalated_to"]
+            isOneToOne: false
+            referencedRelation: "clinical_staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "health_cards_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "clinical_staff"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "health_cards_triaged_by_fkey"
+            columns: ["triaged_by"]
+            isOneToOne: false
+            referencedRelation: "clinical_staff"
             referencedColumns: ["id"]
           },
         ]
@@ -764,6 +855,48 @@ export type Database = {
           version?: number
         }
         Relationships: []
+      }
+      staff_audit_log: {
+        Row: {
+          action: string
+          created_at: string
+          detail: string
+          id: string
+          staff_id: string | null
+          staff_name: string
+          staff_role: string
+          workspace: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          created_at?: string
+          detail?: string
+          id?: string
+          staff_id?: string | null
+          staff_name: string
+          staff_role: string
+          workspace?: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          detail?: string
+          id?: string
+          staff_id?: string | null
+          staff_name?: string
+          staff_role?: string
+          workspace?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_audit_log_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "clinical_staff"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       sutra_conversations: {
         Row: {
