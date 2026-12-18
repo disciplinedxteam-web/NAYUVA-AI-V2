@@ -49,3 +49,4 @@
 - The database is the user-owned Supabase project; schema changes go only through the migration tool, and non-empty JSON columns are typed `NonNullable<Json>`.
 - Retire a feature's table, server code and UI together.
 - Nurses and doctors share the care-team capability, split by the session's staff profile; admins have their own, rejected by patient-data checks.
+- Svara's card category comes only from the fixed rules in triage-rules (the model extracts stated facts, never a category), and daily questions come from the WHO-based bank with keys so an overlap is asked once; this keeps triage predictable and testable.
