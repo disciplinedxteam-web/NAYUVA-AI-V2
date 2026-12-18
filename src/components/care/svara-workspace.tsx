@@ -11,6 +11,7 @@ import { CardGeneration } from './card-generation';
 import { SvaraAnimation } from './svara-animation';
 import { DemoGuide, SecureNote } from './demo-guide';
 import { parseCard } from '@/lib/care-card';
+import { SVARA_LANGUAGE_LABELS } from '@/lib/svara-languages';
 import { prepareSvaraSession, saveSvaraTranscript, saveSvaraPhone, summarizeSvaraSession, confirmSvaraSession, getSvaraCallStatus } from '@/lib/care.functions';
 
 type Session = Awaited<ReturnType<typeof prepareSvaraSession>>;
@@ -31,11 +32,14 @@ export function SvaraWorkspace({ due, onSaved }: { due: boolean; onSaved: () => 
   const [digits, setDigits] = useState(''), [consent, setConsent] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [summary, setSummary] = useState(''), [approved, setApproved] = useState(false), [call, setCall] = useState<string | null>(null);
   const lines = useRef<Line[]>([]);
+  // Starts on the Care Plan's preferred language once known; the caregiver's own pick always wins.
+  const [language, setLanguageState] = useState('English'); const picked = useRef(false);
+  const setLanguage = (l: string) => { picked.current = true; setLanguageState(l); };
   const [last, setLast] = useState<'web' | 'phone' | null>(null), [callSince, setCallSince] = useState(0), [tick, setTick] = useState(0);
   useEffect(() => { if (stage !== 'phone') return; const t = setInterval(() => setTick((n) => n + 1), 5000); return () => clearInterval(t); }, [stage]);
 
   // Resume a check-in that already has a draft card awaiting the caregiver.
-  useEffect(() => { if (!due) return; void prepare({ data: { channel: 'website_voice' } }).then((s) => { const sm = (s.summary ?? {}) as Record<string, unknown>; if (s.context['check_in_status'] === 'awaiting_confirmation' && typeof sm['summary'] === 'string') { setSession(s); setSummary(sm['summary']); setStage('review'); } else if (s.phone) setDigits(s.phone.replace(/\D/g, '').slice(-10)); }).catch(() => {}); // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!due) return; void prepare({ data: { channel: 'website_voice' } }).then((s) => { const sm = (s.summary ?? {}) as Record<string, unknown>; if (s.context['check_in_status'] === 'awaiting_confirmation' && typeof sm['summary'] === 'string') { setSession(s); setSummary(sm['summary']); setStage('review'); } else { if (s.phone) setDigits(s.phone.replace(/\D/g, '').slice(-10)); if (!picked.current && SVARA_LANGUAGE_LABELS.includes(s.language)) setLanguageState(s.language); } }).catch(() => {}); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [due]);
 
   // Keep polling during the writing animation: the webhook prepares a draft, never sends it.
@@ -72,12 +76,12 @@ export function SvaraWorkspace({ due, onSaved }: { due: boolean; onSaved: () => 
 
   async function startWeb() {
     setBusy(true); setError(''); setLast('web');
-    try { const s = await prepare({ data: { channel: 'website_voice' } }); setSession(s); lines.current = []; setStage('web'); }
+    try { const s = await prepare({ data: { channel: 'website_voice', language } }); setSession(s); lines.current = []; setStage('web'); }
     catch (e) { setError(e instanceof Error ? e.message : 'Check-in unavailable.'); } finally { setBusy(false); }
   }
   async function startPhone() {
     setBusy(true); setError(''); setLast('phone');
-    try { const s = await prepare({ data: { channel: 'phone' } }); setSession(s); const r = await phoneSave({ data: { sessionId: s.sessionId, phone: `+91${digits}`, consent: true } }); setCall(r.status); setCallSince(Date.now()); setStage('phone'); }
+    try { const s = await prepare({ data: { channel: 'phone', language } }); setSession(s); const r = await phoneSave({ data: { sessionId: s.sessionId, phone: `+91${digits}`, consent: true } }); setCall(r.status); setCallSince(Date.now()); setStage('phone'); }
     catch (e) { setError(e instanceof Error ? e.message : 'The call could not be placed.'); } finally { setBusy(false); }
   }
   const onEnded = useCallback(() => { void (async () => {
@@ -129,6 +133,7 @@ export function SvaraWorkspace({ due, onSaved }: { due: boolean; onSaved: () => 
           <Button type="button" variant="ghost" className="svara-cta primary" disabled={busy} aria-expanded={open === 'web'} onClick={() => setOpen(open === 'web' ? null : 'web')}><Mic /><span><strong>Talk on this website</strong><small>Live voice with on-screen transcript</small></span><ChevronDown className="chev" /></Button>
           {open === 'web' && <div className="svara-tray">
             <p>Start a voice conversation with Svara now? Your microphone will be used.</p>
+            <div className="svara-lang" role="radiogroup" aria-label="Language Svara speaks"><span>Svara will start in</span><div>{SVARA_LANGUAGE_LABELS.map((l) => <button type="button" key={l} role="radio" aria-checked={language === l} className={language === l ? 'on' : ''} onClick={() => setLanguage(l)}>{l}</button>)}</div><small>You can switch language any time during the conversation.</small></div>
             <SecureNote>Your voice and answers are encrypted and only shared with your baby’s care team.</SecureNote>
             <Button className="w-full" disabled={busy} onClick={() => void startWeb()}>{busy ? <Loader2 className="animate-spin" /> : <Mic />}Start conversation</Button>
           </div>}
@@ -141,6 +146,7 @@ export function SvaraWorkspace({ due, onSaved }: { due: boolean; onSaved: () => 
               <span className="svara-cc"><Phone aria-hidden="true" />+91</span>
               <input inputMode="numeric" autoComplete="tel-national" aria-label="10-digit mobile number" placeholder="98765-43210" value={formatMobile(digits)} onChange={(e) => setDigits(e.target.value.replace(/\D/g, '').slice(0, 10))} />
             </label>
+            <div className="svara-lang" role="radiogroup" aria-label="Language Svara speaks"><span>Svara will start in</span><div>{SVARA_LANGUAGE_LABELS.map((l) => <button type="button" key={l} role="radio" aria-checked={language === l} className={language === l ? 'on' : ''} onClick={() => setLanguage(l)}>{l}</button>)}</div><small>You can switch language any time during the conversation.</small></div>
             <label className="svara-consent"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /><span>I agree to receive this check-in call from Svara on this number.</span></label>
             <SecureNote>Your number and call are kept private and encrypted, and used only for this check-in.</SecureNote>
             <Button type="submit" className="w-full" disabled={busy || !phoneValid || !consent}>{busy ? <Loader2 className="animate-spin" /> : <PhoneCall />}Call me now</Button>

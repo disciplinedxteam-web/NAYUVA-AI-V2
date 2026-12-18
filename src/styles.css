@@ -78,6 +78,7 @@
   --mascot-paper: oklch(0.98 0.005 80);
   --success: oklch(0.62 0.11 165);
   --success-soft: oklch(0.95 0.035 165);
+  --triage-review: oklch(0.88 0.17 96);
   --orb-searching: oklch(0.65 0.105 175);
   --orb-lighthouse: oklch(0.74 0.135 75);
   --orb-reasoning: oklch(0.66 0.105 290);
@@ -3016,3 +3017,80 @@ a.chat-picker-item { text-decoration:none; color:inherit; }
 .admin-audit-note svg { width:15px; height:15px; color:var(--primary); }
 @media (max-width:1100px) { .admin-stats { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:800px) { .admin-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .admin-panels { grid-template-columns:1fr; } .admin-staff-group .profile-schedule { display:none; } }
+
+/* Svara triage colours: the whole Care Updates card is tinted by its category. */
+.shine-border.is-triage.tone-routine > .shine-inner { background: color-mix(in oklab, var(--success) 15%, var(--card)); }
+.shine-border.is-triage.tone-review > .shine-inner { background: color-mix(in oklab, var(--triage-review) 42%, var(--card)); }
+.shine-border.is-triage.tone-priority > .shine-inner { background: color-mix(in oklab, var(--destructive) 15%, var(--card)); }
+.shine-border.is-triage .ticket-tag { background: color-mix(in oklab, var(--card) 62%, transparent); }
+.shine-border.is-triage.tone-review .ticket-priority.p-review { color: oklch(0.42 0.1 75); background: color-mix(in oklab, var(--card) 60%, transparent); }
+.shine-border.is-triage.tone-routine .ticket-priority, .shine-border.is-triage.tone-priority .ticket-priority { background: color-mix(in oklab, var(--card) 60%, transparent); }
+
+/* Care Plan: topics-only protocol table and vaccination checklist */
+.cp-steps { grid-template-columns: repeat(7, 1fr); }
+.cp-q { display: flex; align-items: center; padding: 12px 14px; }
+.cp-q b { font-size: 14.5px; line-height: 1.3; font-weight: 650; }
+.cp-day strong { font-size: 14px; }
+.cp-vaccines { display: grid; gap: 16px; }
+.cp-vaccine-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 14px 16px 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--background); }
+.cp-vaccine-group legend { padding: 0 8px; font-size: 13px; font-weight: 700; color: var(--primary-deep); }
+.cp-vaccine { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--border); font-size: 13.5px; cursor: pointer; transition: border-color .2s, background .2s; }
+.cp-vaccine input { position: absolute; opacity: 0; pointer-events: none; }
+.cp-vaccine > span { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--border); color: transparent; }
+.cp-vaccine > span svg { width: 13px; height: 13px; }
+.cp-vaccine.on { border-color: var(--primary); background: color-mix(in oklab, var(--primary) 6%, transparent); }
+.cp-vaccine.on > span { background: var(--primary-deep); border-color: var(--primary-deep); color: var(--primary-foreground); }
+.cp-vaccine:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (max-width: 900px) { .cp-vaccine-group { grid-template-columns: 1fr; } }
+
+/* Svara language choice inside the expanded call options */
+.svara-lang { display: grid; gap: 8px; }
+.svara-lang > span { font-size: 12.5px; font-weight: 650; color: var(--foreground); }
+.svara-lang > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.svara-lang button { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--background); font-size: 13px; color: var(--foreground); cursor: pointer; transition: border-color .2s, background .2s, color .2s; }
+.svara-lang button:hover { border-color: var(--primary); }
+.svara-lang button.on { background: var(--primary-deep); border-color: var(--primary-deep); color: var(--primary-foreground); }
+.svara-lang small { font-size: 11.5px; color: var(--muted-foreground); }
+
+/* WHO weight-for-age chart */
+.growth-dialog { max-width: min(880px, calc(100vw - 24px)); max-height: calc(100vh - 32px); overflow-y: auto; border-radius: 20px; background: var(--card); }
+.growth-chart { display: grid; gap: 10px; }
+.growth-plot { position: relative; border: 1px solid var(--border); border-radius: 16px; background: var(--background); padding: 6px; }
+.growth-plot svg { display: block; width: 100%; height: auto; }
+.growth-band { stroke: none; fill: color-mix(in oklab, var(--primary) 5%, transparent); }
+.growth-band.b1, .growth-band.b4 { fill: color-mix(in oklab, var(--primary) 9%, transparent); }
+.growth-band.b2, .growth-band.b3 { fill: color-mix(in oklab, var(--success) 14%, transparent); }
+.growth-grid { stroke: color-mix(in oklab, var(--border) 70%, transparent); stroke-width: 1; }
+.growth-axis { font-size: 11px; fill: var(--muted-foreground); }
+.growth-axis-title { font-size: 11.5px; font-weight: 600; fill: var(--muted-foreground); }
+.growth-ref { fill: none; stroke: color-mix(in oklab, var(--muted-foreground) 55%, transparent); stroke-width: 1; stroke-dasharray: 4 4; }
+.growth-ref.is-median { stroke: var(--success); stroke-width: 2.2; stroke-dasharray: none; }
+.growth-ref-label { font-size: 10.5px; fill: var(--muted-foreground); }
+.growth-ref-label.is-median { fill: var(--success); font-weight: 700; }
+.growth-baby { fill: none; stroke: var(--primary-deep); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.growth-point { fill: var(--card); stroke: var(--primary-deep); stroke-width: 2.4; }
+.growth-point.is-latest, .growth-point.is-active { fill: var(--primary-deep); }
+.growth-point-hit { cursor: pointer; outline: none; }
+.growth-point-hit:focus-visible .growth-point { stroke: var(--ring); stroke-width: 3.5; }
+.growth-pulse { fill: color-mix(in oklab, var(--primary) 28%, transparent); transform-box: fill-box; transform-origin: center; animation: growth-pulse 2.2s ease-out infinite; }
+@keyframes growth-pulse { 0% { transform: scale(.55); opacity: .9; } 100% { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .growth-pulse { animation: none; opacity: .5; } }
+.growth-tip { position: absolute; display: grid; gap: 1px; padding: 7px 10px; border-radius: 10px; background: var(--foreground); color: var(--background); font-size: 11.5px; white-space: nowrap; pointer-events: none; transform: translate(14px, -50%); box-shadow: var(--shadow-control); }
+.growth-tip[data-side="left"] { transform: translate(calc(-100% - 14px), -50%); }
+.growth-tip strong { font-size: 13px; }
+.growth-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted-foreground); }
+.growth-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.growth-legend i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; }
+.growth-legend .lg-baby { background: var(--primary-deep); }
+.growth-legend .lg-median { background: var(--success); }
+.growth-legend .lg-band { height: 10px; background: color-mix(in oklab, var(--primary) 12%, transparent); }
+.growth-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.growth-compare > div { padding: 10px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--background); }
+.growth-compare dt { font-size: 11.5px; color: var(--muted-foreground); }
+.growth-compare dd { margin: 2px 0 0; font-size: 18px; font-weight: 700; color: var(--foreground); }
+.growth-compare small { display: block; font-size: 11.5px; font-weight: 500; color: var(--muted-foreground); }
+.growth-note { margin: 0; font-size: 11.5px; color: var(--muted-foreground); }
+.growth-empty { display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 14px; border-radius: 12px; background: var(--background); border: 1px dashed var(--border); font-size: 13px; color: var(--muted-foreground); }
+.growth-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 10px; align-items: end; padding-top: 12px; border-top: 1px solid var(--border); }
+.growth-error { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--destructive); }
+@media (max-width: 640px) { .growth-compare, .growth-form { grid-template-columns: 1fr; } }

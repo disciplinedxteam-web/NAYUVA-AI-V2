@@ -39,10 +39,11 @@ export const Route = createFileRoute('/api/public/sarvam-questions')({
         const returning = (cards?.length ?? 0) > 0;
         const { parseCard } = await import('@/lib/care-card');
         const lastFor = (topic: string) => { const answer=responses?.find(a=>a.topic.toLowerCase()===topic.toLowerCase()&&a.original_text); if(answer)return `Previous caregiver answer: ${answer.original_text}`; for (const c of cards ?? []) { const k = parseCard(c.summary_text); const t = k?.topics.find((x) => x.title.toLowerCase() === topic.toLowerCase()); if (t) return `Last time: ${t.finding}`; } return ''; };
-        const { todaysCheckin, SVARA_STYLE } = await import('@/lib/day-protocol');
-        const { previousTopics } = await import('@/lib/svara-context.server');
-        const day = todaysCheckin({ ...(b.plan as Record<string, unknown>), babyName: b.baby_name }, Date.now(), await previousTopics(db, s.baby_id));
-        const questions = day.questions.map((q, i) => ({ question_id: `day${day.day}_q${i + 1}`, topic: q.topic, question_text: q.text, answer_type: 'free_text', context_note: q.source === 'final' || q.source === 'followup' ? '' : lastFor(q.topic), ...(q.source === 'final' ? { mandatory: true, ask_last: true } : {}) }));
+        const { todaysCheckin, SVARA_STYLE, languageRule } = await import('@/lib/day-protocol');
+        const { previousTopics, vaccinationConfirmed } = await import('@/lib/svara-context.server');
+        const day = todaysCheckin({ ...(b.plan as Record<string, unknown>), language: (plan['language'] ?? (b.plan as Record<string, unknown>)['language']) as string, babyName: b.baby_name }, Date.now(), await previousTopics(db, s.baby_id), await vaccinationConfirmed(db, s.baby_id));
+        const languageLine = languageRule(day.language);
+        const questions = day.questions.map((q, i) => ({ question_id: `day${day.day}_q${i + 1}`, topic: q.topic, question_text: q.text, answer_type: 'free_text', context_note: q.source === 'final' || q.source === 'followup' || q.source === 'vaccination' ? '' : lastFor(q.topic), ...(q.onlyIfYes ? { ask_only_if: 'the caregiver answered yes to the previous question' } : {}), ...(q.source === 'vaccination' ? { mandatory: true } : {}), ...(q.source === 'final' ? { mandatory: true, ask_last: true } : {}) }));
         const missingTopics: string[] = []; void qs; void topics;
         const today = new Date().toISOString().slice(0, 10);
         return json({
@@ -52,10 +53,11 @@ export const Route = createFileRoute('/api/public/sarvam-questions')({
           session_type: returning ? 'returning' : 'first',
           day_of_life: day.day,
           opening_line: day.opening,
-          due_topics: day.questions.map((q) => q.topic),
+          due_topics: [...new Set(day.questions.map((q) => q.topic))],
+          language: day.language,
           missing_approved_topics: missingTopics,
           previous_answers: responses ?? [],
-          instructions: SVARA_STYLE + " The opening_line greeting is spoken once at the start; never repeat it or ask again if it is a good time. Once the caregiver agrees, say the day and that today's care plan contains these topics, then begin. Ask any follow-up questions about the last check-in first. Never diagnose or give treatment advice. Ask only the returned approved questions, one at a time. Use context_note and previous_answers to ask what changed; do not repeat answered questions within this check-in. Never invent generic replacement questions. Save each exact answer with submit_observation. Ask the mandatory final concern last.",
+          instructions: (languageLine ? languageLine + ' ' : '') + SVARA_STYLE + " Skip any question that has ask_only_if unless the caregiver said yes to the question before it. Vaccination questions are mandatory. Repeat back any number the caregiver gives (feeds, wet diapers, temperature, weight) to confirm it. The opening_line greeting is spoken once at the start; never repeat it or ask again if it is a good time. Once the caregiver agrees, say the day and that today's care plan contains these topics, then begin. Ask any follow-up questions about the last check-in first. Never diagnose or give treatment advice. Ask only the returned approved questions, one at a time. Use context_note and previous_answers to ask what changed; do not repeat answered questions within this check-in. Never invent generic replacement questions. Save each exact answer with submit_observation. Ask the mandatory final concern last.",
           previous_updates: (cards ?? []).map((c) => { const k = parseCard(c.summary_text); return k ? k.topics.map((t) => `${t.title}: ${t.finding}`).join('; ') : c.category; }),
           clinician_instructions: (ins ?? []).filter((i) => !i.expires_on || i.expires_on >= today).map((i) => i.instruction),
           questions,

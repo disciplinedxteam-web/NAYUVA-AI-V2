@@ -17,6 +17,10 @@ export const careCardSchema = z.object({
   priorityReason: z.string().max(300).default(''),
   /** Concluding narrative paragraph built only from stated facts. */
   summary: z.string().max(2000).default(''),
+  /** Svara only: triage rules that decided the category, the weight the caregiver stated, and vaccinations they confirmed. */
+  rules: z.array(z.string().max(90)).max(8).optional(),
+  weightKg: z.number().min(0.5).max(10).optional(),
+  vaccination: z.object({ birth: z.boolean().optional(), sixWeek: z.boolean().optional() }).optional(),
 });
 export type CareTopic = z.infer<typeof topicSchema>;
 export type CareCard = z.infer<typeof careCardSchema>;

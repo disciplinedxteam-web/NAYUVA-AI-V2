@@ -13,7 +13,8 @@ describe('day-wise Svara protocol', () => {
     expect(t.opening).toBe('Namaste, this is Svara calling from Nayuva, the newborn care companion. This is a short call to see how the little one is doing at home, with a few quick questions along the way. Is now a good time?');
     expect(t.agenda).toContain("Today's care plan contains these topics");
     expect(t.agenda).toContain('Aarav');
-    expect(t.questions.map(q => q.topic)).toEqual(['Feeding', 'Growth and development', 'Caregiver concerns', 'Caregiver concerns']);
+    expect([...new Set(t.questions.map(q => q.topic))]).toEqual(['Vaccination', 'Feeding', 'Growth and development', 'Caregiver concerns', 'Safety check']);
+    expect(t.questions.at(-1)?.source).toBe('final');
   });
   it('adds a condition observation question for jaundice', () => {
     const t = todaysCheckin({ dob: '2026-10-19', neonatalConditions: ['Neonatal Jaundice'] }, at('2026-10-19T10:00:00+05:30'));
@@ -31,7 +32,7 @@ describe('Svara condition attribution, follow-ups and conversation rules', () =>
     for (const c of NEONATAL_CONDITIONS) expect(conditionQuestions([c]).length, c).toBeGreaterThan(0);
   });
   it('also uses the free-text conditions field', () => {
-    expect(todaysCheckin({ dob: '2026-10-19', conditions: ['Oral Candidiasis (Thrush)'] }, now).questions.some(q => q.topic === 'Mouth and feeding comfort')).toBe(true);
+    expect(todaysCheckin({ dob: '2026-10-13', conditions: ['Umbilical Cord Infection (Omphalitis)'] }, now).questions.some(q => q.source === 'condition' && q.topic === 'Umbilical cord')).toBe(true);
   });
   it('asks about last check-in concerns first, and skips normal topics', () => {
     const t = todaysCheckin({ dob: '2026-10-19' }, now, [{ title: 'Umbilical cord', finding: 'Slight redness near the cord', status: 'Concern' }, { title: 'Feeding', finding: '8 feeds', status: 'Normal' }]);

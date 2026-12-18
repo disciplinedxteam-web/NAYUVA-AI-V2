@@ -36,7 +36,7 @@ export function CareTicket({ source, title, subtitle, date, card, fields, stamp,
   }, [scrollable, items.length]);
 
   return (
-    <div className={`shine-border ${tone ? `tone-${tone}` : ''} ${variant === 'appointment' ? 'is-appointment' : ''}`}>
+    <div className={`shine-border ${tone ? `tone-${tone}` : ''} ${tone && source === 'Svara' ? 'is-triage' : ''} ${variant === 'appointment' ? 'is-appointment' : ''}`}>
       <article className="care-ticket shine-inner" data-no-translate>
         <header className="ticket-head">
           <span className="ticket-source"><HeartPulse aria-hidden="true" />{source} · {source === 'Milan' ? 'Appointment' : source === 'Svara' ? 'Check-in' : 'Consultation'}</span>

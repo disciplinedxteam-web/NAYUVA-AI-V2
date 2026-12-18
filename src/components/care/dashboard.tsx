@@ -1,5 +1,6 @@
 import { SearchToggle } from '@/components/ui/search-toggle';
 import { CareTicket } from './care-ticket';
+import { GrowthChartButton } from './growth-chart';
 import { DocumentActions } from './document-actions';
 import { LekhaDocument, type DocMeta } from './lekha-document';
 import { CaregiverHome } from './caregiver-home';
@@ -105,7 +106,7 @@ function Updates({data,kind,initialFilter,busy,run,onMilan,onEditPlan,onFocus}:{
   const markReviewed=()=>void run(async()=>{await review({data:{id:opened.id,note}});close();},'Escalation reviewed.');
   const toolBtn=(key:typeof tool,label:string,Icon:typeof FileText)=><Button variant="ghost" size="icon" title={label} aria-label={label} aria-pressed={tool===key} className={tool===key?'is-on':''} onClick={()=>setTool(tool===key?null:key)}><Icon/></Button>;
   const escalateBtn=nurse&&opened.awaiting?<Button variant="outline" size="sm" className="doc-escalate-btn" disabled={busy} onClick={()=>escalate(opened,note)}><Stethoscope/>Escalate to doctor</Button>:null;
-  const actions=<>{toolBtn('note',nurse?'Add a note for the doctor':'Create caregiver note',FileText)}{phone?<Button asChild variant="ghost" size="icon" title={`Call caregiver · ${phone}`} aria-label="Call caregiver"><a href={'tel:'+phone.replace(/[^\d+]/g,'')}><Phone/></a></Button>:<Button variant="ghost" size="icon" disabled title="No caregiver contact configured" aria-label="Call caregiver"><Phone/></Button>}{toolBtn('milan','Create follow-up appointment',CalendarDays)}{toolBtn('plan',nurse?'Edit Care Plan':'View Care Plan',ClipboardList)}{toolBtn('sutra','Ask Sutra',GitBranch)}{escalateBtn}</>;
+  const actions=<><GrowthChartButton babyId={context.id}/>{toolBtn('note',nurse?'Add a note for the doctor':'Create caregiver note',FileText)}{phone?<Button asChild variant="ghost" size="icon" title={`Call caregiver · ${phone}`} aria-label="Call caregiver"><a href={'tel:'+phone.replace(/[^\d+]/g,'')}><Phone/></a></Button>:<Button variant="ghost" size="icon" disabled title="No caregiver contact configured" aria-label="Call caregiver"><Phone/></Button>}{toolBtn('milan','Create follow-up appointment',CalendarDays)}{toolBtn('plan',nurse?'Edit Care Plan':'View Care Plan',ClipboardList)}{toolBtn('sutra','Ask Sutra',GitBranch)}{escalateBtn}</>;
   const titles:Record<string,string>={note:nurse?'Note for the doctor':'Caregiver note',milan:'Follow-up appointment',plan:nurse?'Edit Care Plan':'Care Plan',sutra:'Ask Sutra'};
   const approve=!opened.awaiting?{}:nurse?{onApprove:()=>markSafe(opened,note),approveLabel:'Everything is safe'}:{onApprove:markReviewed,approveLabel:'Mark as Reviewed'};
   return <div className="review-workspace is-document"><Button variant="ghost" size="sm" onClick={close}><ArrowLeft/>Back to updates</Button>

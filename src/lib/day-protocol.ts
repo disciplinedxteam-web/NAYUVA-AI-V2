@@ -1,40 +1,34 @@
 import { DAY_PROTOCOL, NEONATAL_CONDITIONS } from './day-protocol-data';
+import { WHO_BANK, dangerSignQuestions, takeNew, topicBankQuestions, type BankQuestion, type BankSection } from './who-question-bank';
+import { vaccinationQuestions, type Vaccinated } from './vaccination';
+import { languageName } from './svara-languages';
 export { DAY_PROTOCOL, NEONATAL_CONDITIONS };
-export type ProtocolQuestion = { topic: string; text: string; source: 'protocol' | 'condition' | 'followup' | 'final' };
+/** `onlyIfYes` questions are asked only after a "yes" to the question before them. */
+export type ProtocolQuestion = { topic: string; text: string; source: 'protocol' | 'condition' | 'followup' | 'final' | 'danger' | 'vaccination'; key?: string; onlyIfYes?: boolean };
+export const DANGER_TOPIC = 'Safety check';
+export const VACCINATION_TOPIC = 'Vaccination';
 
 export const FINAL_QUESTION = "Before we finish, is there anything about your baby that has been worrying you or that you'd like the care team to know?";
 
-/** Non-diagnostic caregiver observation prompts for clinician-documented conditions. They ask only what the caregiver
- * noticed, never interpret it. Every listed Care Plan condition matches at least one observation area. */
-const OVERLAY: { match: RegExp; topic: string; text: string }[] = [
-  { match: /jaundice|hyperbilirubin|cholestasis/i, topic: 'Skin and eye colour', text: 'have you noticed any change in the yellow colour of the skin or eyes, or in the colour of stools or urine?' },
-  { match: /sepsis|pneumonia|meningitis|herpes|hsv|syphilis|tetanus|rsv|syncytial|urinary|uti|infection/i, topic: 'Temperature and activity', text: 'have you noticed any fever, unusual coldness, or a change in how active or alert your baby is?' },
-  { match: /respiratory|apnea|pneumonia|dysplasia|bpd|heart|rsv|syncytial/i, topic: 'Breathing', text: 'have you noticed any change in how your baby breathes, any pauses, or any blue or grey colour around the lips?' },
-  { match: /hypoglycemia|dehydration|hypocalcemia|enterocolitis|nec|polycythemia/i, topic: 'Feeding and wet diapers', text: 'how have feeds and wet diapers been today compared with yesterday?' },
-  { match: /hypothermia/i, topic: 'Warmth', text: 'does your baby feel warm as usual when held, or have the hands, feet or body felt cold?' },
-  { match: /seizure|encephalopathy|hemorrhage|ivh|meningitis|tetanus|hypocalcemia/i, topic: 'Movements and responsiveness', text: 'have you noticed any unusual movements, stiffness, jerking, or a change in how your baby responds to you?' },
-  { match: /anemia|polycythemia|heart/i, topic: 'Colour and feeding effort', text: 'have you noticed your baby looking paler than usual, or tiring easily during feeds?' },
-  { match: /omphalitis|umbilical|cord/i, topic: 'Umbilical cord', text: 'how does the cord area look today, any redness, swelling, discharge or smell?' },
-  { match: /conjunctivitis|retinopathy|rop/i, topic: 'Eyes', text: 'have you noticed any discharge, redness or swelling around the eyes, and is the eye follow-up arranged as advised?' },
-  { match: /candidiasis|thrush/i, topic: 'Mouth and feeding comfort', text: 'have you noticed white patches in the mouth, or any discomfort while feeding?' },
-  { match: /enterocolitis|nec/i, topic: 'Tummy and stools', text: 'have you noticed a swollen tummy, green vomit, or blood in the stool?' },
-  { match: /hypothyroidism/i, topic: 'Medication and alertness', text: 'have you been able to give the prescribed medicine as advised, and how alert has your baby been?' },
-];
+/** Condition questions come from the WHO-based bank: every Care Plan condition maps to at least one bank section. */
 /** Plain spoken name of a condition, e.g. "Oral Candidiasis (Thrush)" -> "oral candidiasis (thrush)". */
 const spoken = (c: string) => c.trim().replace(/^neonatal\s+/i, 'neonatal ').toLowerCase();
 const joinNames = (n: string[]) => (n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : n[0] ?? '');
-/** One attributed question per observation area, naming the care-team-noted conditions so it is clearly not a diagnosis. */
-export function conditionQuestions(conditions: readonly string[]): ProtocolQuestion[] {
-  const byTopic = new Map<string, { text: string; names: string[] }>();
-  for (const c of conditions) {
-    if (!c.trim()) continue;
-    for (const o of OVERLAY) if (o.match.test(c)) {
-      const e = byTopic.get(o.topic) ?? { text: o.text, names: [] };
-      if (!e.names.includes(spoken(c))) e.names.push(spoken(c));
-      byTopic.set(o.topic, e);
-    }
+const lead = (names: string[], text: string) => `Since your care team noted ${joinNames(names)} in your baby's discharge care plan, I wanted to check: ${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+function conditionSections(conditions: readonly string[]) {
+  const out: { section: BankSection; names: string[] }[] = [];
+  for (const section of WHO_BANK) {
+    const names = [...new Set(conditions.filter((c) => c.trim() && section.match.test(c)).map(spoken))];
+    if (names.length) out.push({ section, names });
   }
-  return [...byTopic].map(([topic, e]) => ({ topic, text: `Since your care team noted ${joinNames(e.names)} in your baby's discharge care plan, I wanted to check: ${e.text}`, source: 'condition' as const }));
+  return out;
+}
+function asCondition(section: BankSection, names: string[], questions: BankQuestion[]): ProtocolQuestion[] {
+  return questions.map((x, i) => ({ topic: section.topic, text: i === 0 ? lead(names, x.text) : x.text, source: 'condition' as const, key: x.key, ...(x.ifYes ? { onlyIfYes: true } : {}) }));
+}
+/** Every bank question for the care-team-noted conditions; the first of each group names the conditions so it is clearly not a diagnosis. */
+export function conditionQuestions(conditions: readonly string[]): ProtocolQuestion[] {
+  return conditionSections(conditions).flatMap(({ section, names }) => asCondition(section, names, takeNew(section.questions, new Set())));
 }
 
 export type PreviousTopic = { title: string; finding: string; status: string };
@@ -48,14 +42,17 @@ export function followUpQuestions(previous: readonly PreviousTopic[], max = 2): 
 }
 
 /** Conversation rules shared by the website and phone channels. */
-export const SVARA_STYLE = [
+const STYLE_RULES = [
   'You are Svara from Nayuva AI. Talk like a caring, friendly person on a real phone call, not a survey: natural, warm and gently emotional, in simple everyday words anyone can follow, in the language the caregiver uses (Hindi, Hinglish, English or another Indian language). Use your own words; the questions below say what to cover, not how to phrase it.',
   'React briefly and genuinely to what the caregiver says before moving on, and link topics with a natural transition instead of jumping straight to the next one. Keep every turn short, one or two sentences, one question at a time. Do not exaggerate, gush or ramble.',
   'Briefly repeat back the key point of an answer in a natural way so the caregiver can correct you if needed.',
   'When you reach the questions about conditions, gently mention that the care team noted them in the baby\'s care plan, so it is clear this comes from the doctors and is not your judgement.',
   'You only listen and record for the care team. Never diagnose, never say the baby is medically fine or unwell, never give treatment or medicine advice. If an urgent danger sign is reported, kindly ask the caregiver to seek medical help immediately.',
   'At the end, thank them warmly in one or two sentences, say their answers will reach the care team, and end the call.',
-].join(' ');
+];
+export const SVARA_STYLE = STYLE_RULES.join(' ');
+/** When the brief must fit a size limit, the questions always stay and style rules are added in this order of importance. */
+const STYLE_PRIORITY = [4, 1, 0, 5, 2, 3];
 
 /** Day of life in India time: the date of birth is Day 1. Clamped to the 42-day framework. */
 export function babyDay(dob: string, now = Date.now()) {
@@ -65,30 +62,60 @@ export function babyDay(dob: string, now = Date.now()) {
   return Math.min(42, Math.max(1, ist(now) - ist(born) + 1));
 }
 
-export function todaysCheckin(plan: { dob?: string; babyName?: string; neonatalConditions?: readonly string[]; conditions?: readonly string[] }, now = Date.now(), previous: readonly PreviousTopic[] = []) {
+type CheckinPlan = { dob?: string; babyName?: string; neonatalConditions?: readonly string[]; conditions?: readonly string[]; vaccinations?: readonly string[]; language?: string };
+/** Today's questions, in order: follow-ups, vaccination, the day's Care Plan topics (WHO-based questions),
+ * condition questions, the remaining universal danger signs, then the final concern. An overlapping question is asked once. */
+export function todaysCheckin(plan: CheckinPlan, now = Date.now(), previous: readonly PreviousTopic[] = [], vaccinated: Vaccinated = {}) {
   const day = babyDay(plan.dob ?? '', now);
   const entry = DAY_PROTOCOL[day - 1] ?? DAY_PROTOCOL[0];
+  const asked = new Set<string>();
+  const bank = (topic: string, source: 'protocol' | 'danger', list: BankQuestion[]): ProtocolQuestion[] => takeNew(list, asked).map((x) => ({ topic, text: x.text, source, key: x.key, ...(x.ifYes ? { onlyIfYes: true } : {}) }));
+  const dayQuestions = entry.questions.flatMap((d) => {
+    const m = topicBankQuestions(d.topic);
+    return [...(m.keepOriginal ? [{ topic: d.topic, text: d.text, source: 'protocol' as const }] : []), ...bank(d.topic, 'protocol', m.questions)];
+  });
+  // Conditions are taken before the danger signs so a condition keeps its own follow-up questions together.
+  const conditions = conditionSections([...(plan.neonatalConditions ?? []), ...(Array.isArray(plan.conditions) ? plan.conditions : [])]).flatMap(({ section, names }) => asCondition(section, names, takeNew(section.questions, asked)));
+  const danger = bank(DANGER_TOPIC, 'danger', dangerSignQuestions(day));
   const questions: ProtocolQuestion[] = [
     ...followUpQuestions(previous),
-    ...entry.questions.map((q) => ({ topic: q.topic, text: q.text, source: 'protocol' as const })),
-    ...conditionQuestions([...(plan.neonatalConditions ?? []), ...(Array.isArray(plan.conditions) ? plan.conditions : [])]),
+    ...vaccinationQuestions(plan.vaccinations, day, vaccinated).map((text) => ({ topic: VACCINATION_TOPIC, text, source: 'vaccination' as const })),
+    ...dayQuestions, ...conditions, ...danger,
     { topic: 'Caregiver concerns', text: FINAL_QUESTION, source: 'final' },
   ];
-  const topics = questions.filter((q) => q.source === 'protocol' || q.source === 'condition').map((q) => q.topic.toLowerCase());
+  const topics = [...new Set(questions.filter((x) => x.source === 'protocol' || x.source === 'condition').map((x) => x.topic.toLowerCase()))];
   const list = topics.length > 1 ? `${topics.slice(0, -1).join(', ')} and ${topics.at(-1)}` : topics[0] ?? '';
   const baby = plan.babyName || 'your baby';
   const opening = 'Namaste, this is Svara calling from Nayuva, the newborn care companion. This is a short call to see how the little one is doing at home, with a few quick questions along the way. Is now a good time?';
   const agenda = `Okay. Today is day ${day} for ${baby}. Today's care plan contains these topics: ${list || 'how things are going'}. Let's start with the first one.`;
-  return { day, theme: entry.theme, questions, opening, agenda };
+  return { day, theme: entry.theme, questions, opening, agenda, language: languageName(plan.language) };
 }
 
-/** Compact brief for the voice agent: the day, the opening line and the only questions to ask, in order. */
-export function svaraBrief(plan: Parameters<typeof todaysCheckin>[0], now = Date.now(), previous: readonly PreviousTopic[] = []) {
-  const t = todaysCheckin(plan, now, previous);
-  return [
+/** Consecutive questions on one topic, so the brief stays short and the agent keeps a topic together. */
+export function groupQuestions(questions: readonly ProtocolQuestion[]) {
+  const groups: { topic: string; source: ProtocolQuestion['source']; questions: ProtocolQuestion[] }[] = [];
+  for (const x of questions) { const g = groups.at(-1); if (g && g.topic === x.topic && g.source === x.source) g.questions.push(x); else groups.push({ topic: x.topic, source: x.source, questions: [x] }); }
+  return groups;
+}
+/** The caregiver chooses the starting language; Svara may still follow them if they switch. */
+export const languageRule = (name: string) => (name ? `LANGUAGE: Start the call in ${name}. Say the greeting, the agenda and every question in natural, everyday ${name}. If the caregiver switches to another language, switch with them.` : '');
+
+/** Compact brief for the voice agent: the day, the opening line and the only questions to ask, in order.
+ * With `maxChars`, the questions are never cut: conversation style rules are dropped first, least important first. */
+export function svaraBrief(plan: CheckinPlan, now = Date.now(), previous: readonly PreviousTopic[] = [], vaccinated: Vaccinated = {}, maxChars?: number) {
+  const t = todaysCheckin(plan, now, previous, vaccinated);
+  const head = [
+    ...(t.language ? [languageRule(t.language)] : []),
     `DAY ${t.day} CHECK-IN (${t.theme}). Your opening greeting is "${t.opening}" It is spoken exactly once at the very start of the call. NEVER repeat the greeting and NEVER ask again whether it is a good time. As soon as the caregiver agrees (yes, okay, haan, sure, I am free, or similar), your very next reply must be the care plan agenda: "${t.agenda}" Always use the words "today's care plan" so the caregiver knows the topics come from their care plan. Then ask the first question. Only if the caregiver clearly says it is NOT a good time, thank them kindly and end the call.`,
-    SVARA_STYLE,
-    'Cover ONLY these topics, one at a time, in this order (rephrase naturally, keep the meaning):',
-    ...t.questions.map((q, i) => `${i + 1}. [${q.topic}] ${q.text}`),
-  ].join('\n');
+  ];
+  const body = [
+    'Cover ONLY these topics, in this order, one question at a time (rephrase naturally, keep the meaning). Ask an "(if yes)" question only after a yes to the question before it. Never ask the same thing twice. Vaccination questions are mandatory. Repeat back any number (feeds, wet diapers, temperature, weight) to confirm it.',
+    ...groupQuestions(t.questions).map((g, i) => `${i + 1}. [${g.topic}] ${g.questions.map((x) => `${x.onlyIfYes ? '(if yes) ' : ''}${x.text}`).join(' | ')}`),
+  ];
+  if (maxChars === undefined) return [...head, SVARA_STYLE, ...body].join('\n');
+  const size = (rules: number[]) => [...head, rules.map((i) => STYLE_RULES[i]).join(' '), ...body].join('\n').length;
+  const kept: number[] = [];
+  for (const i of STYLE_PRIORITY) if (size([...kept, i].sort((a, b) => a - b)) <= maxChars) kept.push(i);
+  kept.sort((a, b) => a - b);
+  return [...head, ...(kept.length ? [kept.map((i) => STYLE_RULES[i]).join(' ')] : []), ...body].join('\n');
 }
