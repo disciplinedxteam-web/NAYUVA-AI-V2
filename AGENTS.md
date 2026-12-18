@@ -48,3 +48,4 @@
 - The Namaskar greeting plays full-screen once per fresh site load (SiteIntro in __root); real loading states reuse the same LoadingScreen with a progress bar, so first impressions and loading feel identical.
 - The database is the user-owned Supabase project; schema changes go only through the migration tool, and JSON columns that cannot be empty are typed `NonNullable<Json>`, so writes cast to that.
 - Retire a feature's table, server code and UI together, so schema and code never drift.
+- Nurses and doctors share the care-team session capability and are told apart by the staff profile on the session; admins get a separate capability that every patient-data check rejects, so role scoping lives in one server place (shared rules in `staff-domain`).
