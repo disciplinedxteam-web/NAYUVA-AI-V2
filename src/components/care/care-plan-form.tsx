@@ -17,9 +17,9 @@ const STEPS = [
 const LANGS = ['English', 'हिन्दी', 'ಕನ್ನಡ', 'தமிழ்', 'తెలుగు', 'मराठी', 'বাংলা', 'ગુજરાતી', 'മലയാളം', 'ਪੰਜਾਬੀ', 'ଓଡ଼ିଆ'];
 const fmt = (d: string) => d.length > 5 ? `${d.slice(0, 5)} ${d.slice(5)}` : d;
 
-export function CarePlanForm({ initial, onSave, onCancel, busy }: { initial?: CarePlan | undefined; onSave: (plan: CarePlan) => Promise<void>; onCancel: () => void; busy: boolean }) {
+export function CarePlanForm({ initial, doctors, assignedDoctorId = '', onSave, onCancel, busy }: { initial?: CarePlan | undefined; doctors: { id: string; name: string; title: string }[]; assignedDoctorId?: string; onSave: (plan: CarePlan, assignedDoctorId: string) => Promise<void>; onCancel: () => void; busy: boolean }) {
   const [plan, setPlan] = useState<CarePlan>({ ...emptyPlan, ...initial, topicSchedules: initial?.topicSchedules ?? {}, neonatalConditions: initial?.neonatalConditions ?? [], protocolApproved: initial?.protocolApproved ?? false });
-  const [step, setStep] = useState(0); const [week, setWeek] = useState('1'); const [error, setError] = useState('');
+  const [step, setStep] = useState(0); const [week, setWeek] = useState('1'); const [error, setError] = useState(''); const [doctorId, setDoctorId] = useState(assignedDoctorId);
   const set = <K extends keyof CarePlan>(k: K, v: CarePlan[K]) => setPlan((p) => ({ ...p, [k]: v }));
   const digits = plan.mobile.replace(/\D/g, '').slice(-10);
 
@@ -34,7 +34,9 @@ export function CarePlanForm({ initial, onSave, onCancel, busy }: { initial?: Ca
   async function submit() {
     const p = planSchema.safeParse({ ...plan, mobile: digits, categories: plan.categories.length ? plan.categories : PROTOCOL_CATEGORIES });
     if (!p.success) { setError(p.error.issues[0]?.message ?? 'Check your details'); return; }
-    await onSave(p.data);
+    // A baby always has one assigned doctor: escalated check-ins go only to them.
+    if (!doctors.some((d) => d.id === doctorId)) { setError('Choose the doctor assigned to this baby before saving'); return; }
+    setError(''); await onSave(p.data, doctorId);
   }
   const S = STEPS[step]!; const days = DAY_PROTOCOL.slice((Number(week) - 1) * 7, Number(week) * 7);
   const overlays = conditionQuestions(plan.neonatalConditions);
@@ -78,6 +80,7 @@ export function CarePlanForm({ initial, onSave, onCancel, busy }: { initial?: Ca
           {(plan.followupDate || plan.followupTime) && <div className="care-field cp-clear"><span>&nbsp;</span><Button type="button" variant="outline" onClick={() => setPlan((p) => ({ ...p, followupDate: '', followupTime: '' }))}>Skip follow-up for now</Button></div>}
         </div>}
         {step === 5 && <div className="cp-review">
+          <section className="cp-doctor"><h3>Assigned doctor</h3><label className="care-field"><span>Check-ins a nurse escalates for this baby go only to this doctor.</span><select aria-label="Assigned doctor" value={doctorId} onChange={(e) => { setDoctorId(e.target.value); setError(''); }}><option value="">Choose a doctor…</option>{doctors.map((d) => <option key={d.id} value={d.id}>{d.name} · {d.title}</option>)}</select></label></section>
           <section><h3>Newborn <button type="button" onClick={() => go(0)} aria-label="Edit newborn"><Pencil /></button></h3><p><strong>{plan.babyName}</strong></p><p>{plan.dob || '—'} · {plan.sex} · {plan.birthWeight} kg</p><p>{plan.gestationalAge} · {plan.deliveryType}</p></section>
           <section><h3>Caregiver <button type="button" onClick={() => go(1)} aria-label="Edit caregiver"><Pencil /></button></h3><p><strong>{plan.caregiverName}</strong> · {plan.relationship}</p><p>+91 {fmt(digits)}</p><p>{plan.language}</p></section>
           <section><h3>Svara protocol <button type="button" onClick={() => go(2)} aria-label="Edit protocol"><Pencil /></button></h3><p><strong>Day 1–42 daily check-ins</strong></p><p>{plan.protocolApproved ? 'Approved by care team' : 'Not approved'}</p></section>

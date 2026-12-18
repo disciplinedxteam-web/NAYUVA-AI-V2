@@ -2,7 +2,8 @@ export type ProfilePrefs = { photo: string; name: string; relationship: string; 
 
 // Never read the old role-wide caregiver key: its contents have no trustworthy owner.
 export function profilePreferenceKey(role: string, profileId?: string) {
-  return role === 'care-team' ? 'nayuva-profile-care-team' : profileId ? `nayuva-profile-caregiver-${profileId}` : null;
+  if (role === 'care-team') return profileId ? `nayuva-profile-staff-${profileId}` : 'nayuva-profile-care-team';
+  return profileId ? `nayuva-profile-caregiver-${profileId}` : null;
 }
 
 export function profileDefaults(name: string, relationship = 'Mother'): ProfilePrefs {

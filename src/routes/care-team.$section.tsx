@@ -1,5 +1,3 @@
-import { createFileRoute,notFound } from '@tanstack/react-router';
-import { Dashboard,type Section } from '@/components/care/dashboard';
-const sections=['home','updates','milan','lekha','sutra','care-plan','taal','settings'];
-export const Route=createFileRoute('/care-team/$section')({beforeLoad:({params})=>{if(!sections.includes(params.section))throw notFound();},head:({params})=>({meta:[{title:`${params.section.replace('-',' ')} — Nayuva AI Care Team`},{name:'description',content:params.section==='sutra'?'Explore reviewed care records with Sutra, your source-grounded care-journey companion.':'Your connected newborn care workspace.'},{property:'og:title',content:`${params.section.replace('-',' ')} — Nayuva AI Care Team`},{property:'og:description',content:'Connected care plans, home updates, appointments and care journeys.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'},{name:'robots',content:'noindex'}]}),component:CareTeamPage});
-function CareTeamPage(){const {section}=Route.useParams();return <Dashboard role="care-team" section={section as Section}/>;}
+import { createFileRoute,redirect } from '@tanstack/react-router';
+// The single Care Team login became separate nurse and doctor logins; old links land on the staff role chooser.
+export const Route=createFileRoute('/care-team/$section')({beforeLoad:()=>{throw redirect({to:'/staff',statusCode:301});}});

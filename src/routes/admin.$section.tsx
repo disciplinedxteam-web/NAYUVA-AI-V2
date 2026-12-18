@@ -1,0 +1,4 @@
+import { createFileRoute,notFound } from '@tanstack/react-router';
+import { AdminDashboard,adminSections,type AdminSection } from '@/components/admin/admin-dashboard';
+export const Route=createFileRoute('/admin/$section')({beforeLoad:({params})=>{if(!adminSections.some(s=>s.key===params.section))throw notFound();},head:({params})=>{const title=`${adminSections.find(s=>s.key===params.section)?.name??'Admin'} — Nayuva AI Hospital Admin`;return {meta:[{title},{name:'description',content:'Doctor and nurse analytics, staff profiles and staff audit logs for the hospital admin.'},{property:'og:title',content:title},{property:'og:description',content:'Staff analytics, profiles and audit logs for the hospital.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'},{name:'robots',content:'noindex'}]};},component:AdminPage});
+function AdminPage(){const {section}=Route.useParams();return <AdminDashboard section={section as AdminSection}/>;}

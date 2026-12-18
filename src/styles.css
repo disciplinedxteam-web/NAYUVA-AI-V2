@@ -2956,3 +2956,63 @@ a.chat-picker-item { text-decoration:none; color:inherit; }
 .vroom-screen { position:fixed;inset:0;z-index:80;overflow:auto;padding:24px clamp(16px,4vw,48px);background:var(--background); }
 .vroom-screen.vroom-done .lekha-doc, .vroom-screen.vroom-done > * { max-width:1100px;width:100%;margin-inline:auto; }
 
+
+/* Four-role entry, nurse triage and the hospital admin portal */
+.hero-choose { font-size:13px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary-deep); margin-bottom:12px; }
+.staff-roles-card { width:100%; max-width:980px; margin:0 auto; padding:40px 36px; border-radius:22px; display:flex; flex-direction:column; align-items:center; gap:22px; background:color-mix(in oklab, var(--card) 92%, transparent); border:1px solid var(--border); box-shadow:var(--glass-shadow); backdrop-filter:blur(18px); }
+.staff-roles { width:100%; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; }
+.staff-role { display:flex; flex-direction:column; gap:10px; padding:22px 20px; border-radius:18px; text-align:left; background:var(--background); border:1px solid color-mix(in oklab, var(--primary) 16%, var(--border)); transition:transform .25s ease, box-shadow .25s ease, border-color .25s ease; }
+.staff-role:hover, .staff-role:focus-visible { transform:translateY(-3px); border-color:var(--primary); box-shadow:var(--shadow-control); outline:none; }
+.staff-role-icon { width:46px; height:46px; display:grid; place-items:center; border-radius:14px; background:var(--blush); color:var(--primary-deep); }
+.staff-role-icon svg { width:22px; height:22px; }
+.staff-role strong { font-size:18px; font-weight:750; color:var(--primary-deep); }
+.staff-role p { font-size:13px; line-height:1.6; color:var(--muted-foreground); flex:1; }
+.staff-role-go { display:inline-flex; align-items:center; gap:6px; font-size:13px; font-weight:700; color:var(--primary); }
+.staff-role-go svg { width:15px; height:15px; }
+@media (max-width:760px) { .staff-roles { grid-template-columns:1fr; } .staff-roles-card { padding:28px 18px; } }
+.doc-escalate-btn { height:32px; border-radius:8px; gap:6px; font-weight:700; border-color:var(--workflow-priority); color:var(--workflow-priority); }
+.doc-escalate-btn svg { width:15px; height:15px; }
+.triage-note { margin:10px 0; padding:12px 16px; border-radius:12px; font-size:13px; line-height:1.6; background:var(--workflow-review-surface); color:var(--foreground); }
+.cp-review .cp-doctor { grid-column:1 / -1; border-color:color-mix(in oklab, var(--primary) 40%, var(--border)); }
+.cp-review .cp-doctor .care-field span { font-weight:400; color:var(--muted-foreground); }
+.cp-review .cp-doctor select { max-width:420px; }
+.admin-stats { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; margin-bottom:20px; }
+.admin-stat { display:flex; flex-direction:column; gap:8px; padding:18px 20px; border-radius:22px; background:var(--continuity-surface); border:1px solid color-mix(in oklab, var(--primary) 14%, var(--border)); box-shadow:var(--continuity-shadow); transition:transform .25s ease, border-color .25s ease; }
+.admin-stat:hover, .admin-stat:focus-visible { transform:translateY(-2px); border-color:var(--primary); outline:none; }
+.admin-stat-label { display:flex; align-items:center; gap:6px; font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--primary-deep); }
+.admin-stat-label svg { width:15px; height:15px; flex:none; }
+.admin-stat strong { font-size:34px; line-height:1; font-weight:750; font-variant-numeric:tabular-nums; color:var(--foreground); }
+.admin-stat small { font-size:12px; line-height:1.5; color:var(--muted-foreground); }
+.admin-panels { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+.admin-panel .taal-surface-foot, .admin-audit .taal-surface-foot { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.admin-panel .taal-surface-foot a { display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:700; color:var(--primary); }
+.admin-panel .taal-surface-foot a svg { width:14px; height:14px; }
+.admin-attention, .admin-activity { list-style:none; margin:0; padding:0 22px 12px; }
+.admin-attention li, .admin-activity li { display:flex; align-items:center; gap:12px; padding:12px 0; border-top:1px solid color-mix(in oklab, var(--primary) 8%, var(--border)); }
+.admin-attention li > div, .admin-activity li > div { flex:1; min-width:0; }
+.admin-attention .patient-initial, .admin-activity .patient-initial { width:36px; height:36px; font-size:14px; }
+.admin-attention strong, .admin-activity strong { display:block; font-size:13.5px; font-weight:700; color:var(--primary-deep); }
+.admin-activity strong em { font-style:normal; font-weight:600; font-size:10.5px; margin-left:6px; padding:2px 8px; border-radius:99px; background:var(--blush); color:var(--primary-deep); }
+.admin-attention p, .admin-activity p { font-size:12px; line-height:1.5; color:var(--muted-foreground); margin-top:2px; }
+.admin-activity time { flex:none; font-size:11px; color:var(--muted-foreground); white-space:nowrap; }
+.admin-attention .taal-status { margin-top:0; }
+.admin-clear { color:var(--workflow-routine); font-size:13px; font-weight:600; }
+.admin-clear svg { width:16px; height:16px; }
+.taal-detail-calendar .admin-activity { padding:6px 0 0; }
+.admin-staff-group { margin-bottom:26px; }
+.admin-staff-group > h2 { display:flex; align-items:center; gap:10px; color:var(--primary-deep); }
+.admin-staff-group > h2 span { font-size:12px; font-weight:700; padding:2px 10px; border-radius:99px; background:var(--blush); }
+.admin-staff-group .profile-schedule { text-align:right; }
+.admin-staff-dialog { max-width:460px; }
+.admin-staff-form { display:flex; flex-direction:column; gap:16px; }
+.admin-staff-form-actions { display:flex; justify-content:flex-end; }
+.admin-audit { margin-bottom:20px; }
+.admin-audit .taal-surface-head { flex-wrap:wrap; }
+.admin-audit-search input { height:38px; width:240px; max-width:100%; padding:0 14px; border-radius:99px; border:1px solid var(--input); background:var(--background); font-size:13px; outline:none; }
+.admin-audit-search input:focus { border-color:var(--primary); box-shadow:0 0 0 3px var(--blush); }
+.admin-audit time { white-space:nowrap; font-size:12px; color:var(--muted-foreground); }
+.admin-action { display:inline-block; padding:3px 10px; border-radius:99px; font-size:11px; font-weight:700; background:var(--blush); color:var(--primary-deep); white-space:nowrap; }
+.admin-audit-note { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted-foreground); }
+.admin-audit-note svg { width:15px; height:15px; color:var(--primary); }
+@media (max-width:1100px) { .admin-stats { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:800px) { .admin-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .admin-panels { grid-template-columns:1fr; } .admin-staff-group .profile-schedule { display:none; } }

@@ -49,7 +49,7 @@ function PlanSummary({ plan }: { plan: CarePlan }) {
     ['Conditions noted by the care team', [...(plan.neonatalConditions ?? []), ...(plan.conditions ?? [])].filter(c => c && c !== 'None of the above').join(', ') || 'None noted'],
     ['Medicines', (plan.medications ?? []).length ? plan.medications.map(m => `${m.name} · ${m.frequency}${m.instructions ? ` · ${m.instructions}` : ''}`).join('; ') : 'No medicines listed'],
   ];
-  return <dl className="side-plan-summary">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}<p>Only your care team can change this plan.</p></dl>;
+  return <dl className="side-plan-summary">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}<p>Only nurses on the care team can change this plan.</p></dl>;
 }
 
 /** Tool content shared by Lekha live/after, online consultations and Care Updates review, so work never leaves the visit. */
@@ -58,8 +58,8 @@ export function ConsultToolBody({ panel, data, babyId, role = 'care-team', busy,
   const baby = data?.babies.find(p => p.id === babyId);
   if (!data) return <p className="vroom-muted">Loading care details…</p>;
   if (panel === 'sutra') return <SutraWorkspace data={data} role={role} babyId={babyId} compact />;
-  if (panel === 'plan' && baby) return role === 'care-team'
-    ? <CarePlanForm initial={baby.plan as unknown as CarePlan} busy={busy} onCancel={onClose} onSave={async plan => { await run(async () => { await save({ data: { id: baby.id, plan } }); onClose(); }, 'Care Plan updated.'); }} />
+  if (panel === 'plan' && baby) return role === 'care-team' && data.staff?.role === 'nurse'
+    ? <CarePlanForm initial={baby.plan as unknown as CarePlan} doctors={data.doctors} assignedDoctorId={baby.assigned_doctor_id ?? ''} busy={busy} onCancel={onClose} onSave={async (plan, assignedDoctorId) => { await run(async () => { await save({ data: { id: baby.id, plan, assignedDoctorId } }); onClose(); }, 'Care Plan updated.'); }} />
     : <PlanSummary plan={baby.plan as unknown as CarePlan} />;
   if (panel === 'milan') return <Scheduler data={data} busy={busy} run={run} onDone={onClose} initialBabyId={babyId} />;
   return null;

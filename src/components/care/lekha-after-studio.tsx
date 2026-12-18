@@ -24,7 +24,8 @@ export function clinicianWords(notes: string) {
   return notes.split('\n').filter(l => !l.startsWith('Attachment (')).join(' ').replace(/(Clinician|Conversation):/g, ' ').split(/\s+/).filter(Boolean).length;
 }
 
-export function LekhaAfterStudio({ babyName, caregiverName, reason, when, notes, covered, recorder, lekhaNotes, busy, error, onAppend, onDraft, onRestart, onSummarize, onBack, panel = null, onPanel }: {
+export function LekhaAfterStudio({ clinicianName = 'there', babyName, caregiverName, reason, when, notes, covered, recorder, lekhaNotes, busy, error, onAppend, onDraft, onRestart, onSummarize, onBack, panel = null, onPanel }: {
+  clinicianName?: string | undefined;
   panel?: ConsultPanel | null; onPanel?: (p: ConsultPanel | null) => void;
   babyName: string; caregiverName: string; reason: string; when: string; notes: string; covered: Set<string>; recorder: Recorder; lekhaNotes: LekhaBubble[]; busy: boolean; error: string;
   onAppend: (line: string) => void; onDraft: () => void; onRestart: () => void; onSummarize: () => void; onBack: () => void;
@@ -55,7 +56,7 @@ export function LekhaAfterStudio({ babyName, caregiverName, reason, when, notes,
       {recorder.processing && <div className="lekha-bubble is-clinician is-pending"><p><i /><i /><i /></p></div>}
     </div> : <header className="sutra-greeting lekha-after-greeting">
       <Mascot name="lekha" state={voice ? 'working' : 'idle'} size={150} />
-      <h1>{greeting}, <span>Dr. Ananya Rao<svg viewBox="0 0 160 18" preserveAspectRatio="none" aria-hidden="true"><path d="M4 9 Q80 21 156 8" /></svg></span></h1>
+      <h1>{greeting}, <span>{clinicianName}<svg viewBox="0 0 160 18" preserveAspectRatio="none" aria-hidden="true"><path d="M4 9 Q80 21 156 8" /></svg></span></h1>
       <p>Tell me what happened in the appointment. Speak or type — I’ll tick the checklist as you go.</p>
     </header>}
 

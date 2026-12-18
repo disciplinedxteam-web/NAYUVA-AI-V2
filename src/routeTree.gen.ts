@@ -11,8 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CaregiverEntryRouteImport } from './routes/caregiver-entry'
+import { Route as AdminSectionRouteImport } from './routes/admin.$section'
 import { Route as CareTeamSectionRouteImport } from './routes/care-team.$section'
 import { Route as CaregiverSectionRouteImport } from './routes/caregiver.$section'
+import { Route as DoctorSectionRouteImport } from './routes/doctor.$section'
+import { Route as NurseSectionRouteImport } from './routes/nurse.$section'
+import { Route as StaffIndexRouteImport } from './routes/staff.index'
+import { Route as StaffRoleRouteImport } from './routes/staff.$role'
 import { Route as ApiPublicSarvamObservationsRouteImport } from './routes/api/public/sarvam-observations'
 import { Route as ApiPublicSarvamQuestionsRouteImport } from './routes/api/public/sarvam-questions'
 import { Route as ApiPublicSarvamWebhookRouteImport } from './routes/api/public/sarvam-webhook'
@@ -28,6 +33,11 @@ const CaregiverEntryRoute = CaregiverEntryRouteImport.update({
   path: '/caregiver-entry',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminSectionRoute = AdminSectionRouteImport.update({
+  id: '/admin/$section',
+  path: '/admin/$section',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CareTeamSectionRoute = CareTeamSectionRouteImport.update({
   id: '/care-team/$section',
   path: '/care-team/$section',
@@ -36,6 +46,26 @@ const CareTeamSectionRoute = CareTeamSectionRouteImport.update({
 const CaregiverSectionRoute = CaregiverSectionRouteImport.update({
   id: '/caregiver/$section',
   path: '/caregiver/$section',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DoctorSectionRoute = DoctorSectionRouteImport.update({
+  id: '/doctor/$section',
+  path: '/doctor/$section',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NurseSectionRoute = NurseSectionRouteImport.update({
+  id: '/nurse/$section',
+  path: '/nurse/$section',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffIndexRoute = StaffIndexRouteImport.update({
+  id: '/staff/',
+  path: '/staff/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StaffRoleRoute = StaffRoleRouteImport.update({
+  id: '/staff/$role',
+  path: '/staff/$role',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicSarvamObservationsRoute =
@@ -64,8 +94,13 @@ const ApiSarvamSplatRoute = ApiSarvamSplatRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/caregiver-entry': typeof CaregiverEntryRoute
+  '/admin/$section': typeof AdminSectionRoute
   '/care-team/$section': typeof CareTeamSectionRoute
   '/caregiver/$section': typeof CaregiverSectionRoute
+  '/doctor/$section': typeof DoctorSectionRoute
+  '/nurse/$section': typeof NurseSectionRoute
+  '/staff/$role': typeof StaffRoleRoute
+  '/staff/': typeof StaffIndexRoute
   '/api/public/sarvam-observations': typeof ApiPublicSarvamObservationsRoute
   '/api/public/sarvam-questions': typeof ApiPublicSarvamQuestionsRoute
   '/api/public/sarvam-webhook': typeof ApiPublicSarvamWebhookRoute
@@ -74,8 +109,13 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/caregiver-entry': typeof CaregiverEntryRoute
+  '/admin/$section': typeof AdminSectionRoute
   '/care-team/$section': typeof CareTeamSectionRoute
   '/caregiver/$section': typeof CaregiverSectionRoute
+  '/doctor/$section': typeof DoctorSectionRoute
+  '/nurse/$section': typeof NurseSectionRoute
+  '/staff/$role': typeof StaffRoleRoute
+  '/staff': typeof StaffIndexRoute
   '/api/public/sarvam-observations': typeof ApiPublicSarvamObservationsRoute
   '/api/public/sarvam-questions': typeof ApiPublicSarvamQuestionsRoute
   '/api/public/sarvam-webhook': typeof ApiPublicSarvamWebhookRoute
@@ -85,8 +125,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/caregiver-entry': typeof CaregiverEntryRoute
+  '/admin/$section': typeof AdminSectionRoute
   '/care-team/$section': typeof CareTeamSectionRoute
   '/caregiver/$section': typeof CaregiverSectionRoute
+  '/doctor/$section': typeof DoctorSectionRoute
+  '/nurse/$section': typeof NurseSectionRoute
+  '/staff/$role': typeof StaffRoleRoute
+  '/staff/': typeof StaffIndexRoute
   '/api/public/sarvam-observations': typeof ApiPublicSarvamObservationsRoute
   '/api/public/sarvam-questions': typeof ApiPublicSarvamQuestionsRoute
   '/api/public/sarvam-webhook': typeof ApiPublicSarvamWebhookRoute
@@ -97,8 +142,13 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/caregiver-entry'
+    | '/admin/$section'
     | '/care-team/$section'
     | '/caregiver/$section'
+    | '/doctor/$section'
+    | '/nurse/$section'
+    | '/staff/$role'
+    | '/staff/'
     | '/api/public/sarvam-observations'
     | '/api/public/sarvam-questions'
     | '/api/public/sarvam-webhook'
@@ -107,8 +157,13 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/caregiver-entry'
+    | '/admin/$section'
     | '/care-team/$section'
     | '/caregiver/$section'
+    | '/doctor/$section'
+    | '/nurse/$section'
+    | '/staff/$role'
+    | '/staff'
     | '/api/public/sarvam-observations'
     | '/api/public/sarvam-questions'
     | '/api/public/sarvam-webhook'
@@ -117,8 +172,13 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/caregiver-entry'
+    | '/admin/$section'
     | '/care-team/$section'
     | '/caregiver/$section'
+    | '/doctor/$section'
+    | '/nurse/$section'
+    | '/staff/$role'
+    | '/staff/'
     | '/api/public/sarvam-observations'
     | '/api/public/sarvam-questions'
     | '/api/public/sarvam-webhook'
@@ -128,8 +188,13 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CaregiverEntryRoute: typeof CaregiverEntryRoute
+  AdminSectionRoute: typeof AdminSectionRoute
   CareTeamSectionRoute: typeof CareTeamSectionRoute
   CaregiverSectionRoute: typeof CaregiverSectionRoute
+  DoctorSectionRoute: typeof DoctorSectionRoute
+  NurseSectionRoute: typeof NurseSectionRoute
+  StaffRoleRoute: typeof StaffRoleRoute
+  StaffIndexRoute: typeof StaffIndexRoute
   ApiPublicSarvamObservationsRoute: typeof ApiPublicSarvamObservationsRoute
   ApiPublicSarvamQuestionsRoute: typeof ApiPublicSarvamQuestionsRoute
   ApiPublicSarvamWebhookRoute: typeof ApiPublicSarvamWebhookRoute
@@ -152,6 +217,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CaregiverEntryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/$section': {
+      id: '/admin/$section'
+      path: '/admin/$section'
+      fullPath: '/admin/$section'
+      preLoaderRoute: typeof AdminSectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/care-team/$section': {
       id: '/care-team/$section'
       path: '/care-team/$section'
@@ -164,6 +236,34 @@ declare module '@tanstack/react-router' {
       path: '/caregiver/$section'
       fullPath: '/caregiver/$section'
       preLoaderRoute: typeof CaregiverSectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/doctor/$section': {
+      id: '/doctor/$section'
+      path: '/doctor/$section'
+      fullPath: '/doctor/$section'
+      preLoaderRoute: typeof DoctorSectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/nurse/$section': {
+      id: '/nurse/$section'
+      path: '/nurse/$section'
+      fullPath: '/nurse/$section'
+      preLoaderRoute: typeof NurseSectionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff/': {
+      id: '/staff/'
+      path: '/staff'
+      fullPath: '/staff/'
+      preLoaderRoute: typeof StaffIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/staff/$role': {
+      id: '/staff/$role'
+      path: '/staff/$role'
+      fullPath: '/staff/$role'
+      preLoaderRoute: typeof StaffRoleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/sarvam-observations': {
@@ -200,8 +300,13 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CaregiverEntryRoute: CaregiverEntryRoute,
+  AdminSectionRoute: AdminSectionRoute,
   CareTeamSectionRoute: CareTeamSectionRoute,
   CaregiverSectionRoute: CaregiverSectionRoute,
+  DoctorSectionRoute: DoctorSectionRoute,
+  NurseSectionRoute: NurseSectionRoute,
+  StaffRoleRoute: StaffRoleRoute,
+  StaffIndexRoute: StaffIndexRoute,
   ApiPublicSarvamObservationsRoute: ApiPublicSarvamObservationsRoute,
   ApiPublicSarvamQuestionsRoute: ApiPublicSarvamQuestionsRoute,
   ApiPublicSarvamWebhookRoute: ApiPublicSarvamWebhookRoute,

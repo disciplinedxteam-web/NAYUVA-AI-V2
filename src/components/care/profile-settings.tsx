@@ -27,11 +27,11 @@ function resize(file: File): Promise<string> {
   });
 }
 
-export function ProfileSettings({ role, defaultName, relationship, profileId, sharedPhoto = '' }: { role: string; defaultName: string; relationship?: string | undefined; profileId?: string | undefined; sharedPhoto?: string | undefined }) {
+export function ProfileSettings({ role, defaultName, relationship, profileId, sharedPhoto = '', designation }: { role: string; defaultName: string; relationship?: string | undefined; profileId?: string | undefined; sharedPhoto?: string | undefined; designation?: string | undefined }) {
   const team = role === 'care-team';
   const [p, setP] = useState<ProfilePrefs>(() => profileDefaults(defaultName, relationship));
   const [saved, setSaved] = useState(false); const [error, setError] = useState('');
-  useEffect(() => { setP({ ...profileDefaults(defaultName, relationship), ...readProfilePrefs(localStorage, role, profileId), photo: sharedPhoto }); setSaved(false); setError(''); }, [role, profileId, defaultName, relationship, sharedPhoto]);
+  useEffect(() => { setP({ ...profileDefaults(defaultName, relationship), ...(designation ? { designation } : {}), ...readProfilePrefs(localStorage, role, profileId), photo: sharedPhoto }); setSaved(false); setError(''); }, [role, profileId, defaultName, relationship, sharedPhoto, designation]);
   const set = (k: keyof ProfilePrefs, v: string) => { setSaved(false); setP(x => ({ ...x, [k]: v })); };
   const pushPhoto = useServerFn(saveProfilePhoto); const qc = useQueryClient();
   const save = async () => { const key = profilePreferenceKey(role, profileId); if (!key) { setError('Please open your caregiver profile again.'); return; } try { setError(''); await pushPhoto({ data: { photo: p.photo } }); localStorage.setItem(key, JSON.stringify(p)); window.dispatchEvent(new Event(EVENT)); await qc.invalidateQueries({ queryKey: ['care-data'] }); setSaved(true); } catch { setError('Your profile could not be saved. Please try again.'); } };

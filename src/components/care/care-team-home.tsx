@@ -40,24 +40,26 @@ const Dot = ({ tone, pulse }: { tone: 'ok' | 'warn' | 'err' | 'brand'; pulse?: b
 const Link = ({ onClick, children = 'View all' }: { onClick: () => unknown; children?: ReactNode }) => <button type="button" className="bento-link" onClick={() => void onClick()}>{children}<ArrowRight /></button>;
 
 export function CareTeamHome({ data, go, onPriority, onSelectBaby }: { data: Data; go: Go; onPriority: (p: string) => void; onSelectBaby: (id: string) => void }) {
+  // Care Plans belong to nurses; doctors get the same home without the Care Plan widget, in their own saved layout.
+  const canPlan = data.staff?.role === 'nurse'; const widgets = useMemo(() => canPlan ? DEFAULT_LAYOUT : DEFAULT_LAYOUT.filter(w => w.id !== 'plans'), [canPlan]); const layoutKey = canPlan ? LAYOUT_KEY : `${LAYOUT_KEY}-doctor`;
   const getOnline = useServerFn(getOnlineAppointments); const getTaal = useServerFn(getTaalRoster);
   const online = useQuery({ queryKey: ['online-appointments', 'care-team'], queryFn: getOnline });
   const taal = useQuery({ queryKey: ['taal'], queryFn: getTaal, refetchInterval: 10000 });
   const [layout, setLayout] = useState<WidgetItem[] | null>(null);
   const [meeting, setMeeting] = useState(''); const [q, setQ] = useState(''); const [askBaby, setAskBaby] = useState('');
   useEffect(() => {
-    try { const saved = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null') as string[] | null;
-      if (saved && saved.length === DEFAULT_LAYOUT.length && DEFAULT_LAYOUT.every(w => saved.includes(w.id))) { setLayout(saved.map(id => DEFAULT_LAYOUT.find(w => w.id === id)!)); return; }
+    try { const saved = JSON.parse(localStorage.getItem(layoutKey) ?? 'null') as string[] | null;
+      if (saved && saved.length === widgets.length && widgets.every(w => saved.includes(w.id))) { setLayout(saved.map(id => widgets.find(w => w.id === id)!)); return; }
     } catch { /* ignore corrupt layout */ }
-    setLayout(DEFAULT_LAYOUT);
-  }, []);
+    setLayout(widgets);
+  }, [widgets, layoutKey]);
 
   const m = useMemo(() => {
     const now = Date.now(); const week = now - 7 * 86400000;
     const name = (id: string) => data.babies.find(b => b.id === id)?.baby_name ?? 'Baby';
     const upcoming = data.appointments.filter(a => !['Completed', 'Cancelled'].includes(a.status) && new Date(a.starts_at).getTime() >= now).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
     const backlog = data.appointments.filter(a => a.status === 'Completed' && !data.notes.some(n => n.appointment_id === a.id)).sort((a, b) => b.starts_at.localeCompare(a.starts_at));
-    const pending = data.cards.filter(c => !c.reviewed);
+    const pending = data.cards.filter(c => c.awaiting);
     return { now, name, upcoming, backlog, pending, newThisWeek: data.babies.filter(b => new Date(b.created_at).getTime() >= week).length };
   }, [data]);
 
@@ -84,12 +86,12 @@ export function CareTeamHome({ data, go, onPriority, onSelectBaby }: { data: Dat
         <ActivityMatrix label={`${data.cards.length} check-ins and ${data.appointments.length} appointments across all newborns.`} checkins={data.cards.map(c => c.created_at)} appointments={data.appointments.filter(a => a.status !== 'Cancelled').map(a => a.starts_at)} />
       </Shell>;
       case 'newborns': return <Shell title="Newborns" meta={<Users className="size-4" />}>
-        <Big unit="in care">{data.babies.length}</Big><p className="bento-sub">{m.newThisWeek} added this week</p>
-        <button type="button" className="bento-cta mt-auto" onClick={() => go('care-plan')}><Users />View profiles<ArrowRight /></button></Shell>;
+        <Big unit={canPlan ? 'in care' : 'assigned to you'}>{data.babies.length}</Big><p className="bento-sub">{m.newThisWeek} added this week</p>
+        <button type="button" className="bento-cta mt-auto" onClick={() => go(canPlan ? 'care-plan' : 'taal')}><Users />View profiles<ArrowRight /></button></Shell>;
       case 'cadence': return <Shell title="Taal cadence" meta="14 days">
         <Big unit={adherence === null ? '' : '% active'}>{adherence === null ? '—' : adherence}</Big>
         <dl className="bento-rows mt-auto">{([['Active', 'ok'], ['Overdue', 'warn'], ['Unresponsive', 'err']] as const).map(([s, t]) => <div key={s}><dt><Dot tone={t} />{s}</dt><dd>{count(s)}</dd><span className="bento-bar"><i className={`tone-${t}`} style={{ width: `${ranked.length ? count(s) / ranked.length * 100 : 0}%` }} /></span></div>)}</dl></Shell>;
-      case 'triage': return <Shell title="Care Updates" meta={<span className="bento-live"><Dot tone={m.pending.length ? 'brand' : 'ok'} pulse />{m.pending.length} pending</span>}>
+      case 'triage': return <Shell title={canPlan ? 'Care Updates' : 'Escalated to you'} meta={<span className="bento-live"><Dot tone={m.pending.length ? 'brand' : 'ok'} pulse />{m.pending.length} pending</span>}>
         <Big unit={reviewedPct === null ? '' : '% reviewed'}>{reviewedPct === null ? '—' : reviewedPct}</Big>
         <div className="bento-chips mt-auto">{([['Priority Review', 'Priority'], ['Review Needed', 'Review'], ['Routine', 'Routine']] as const).map(([p, l]) => <button type="button" key={p} onClick={() => onPriority(p)}>{l} · {m.pending.filter(c => c.priority === p).length}</button>)}</div></Shell>;
       case 'plans': return <Shell title="Care Plans" meta={<ClipboardList className="size-4" />}>
@@ -119,6 +121,6 @@ export function CareTeamHome({ data, go, onPriority, onSelectBaby }: { data: Dat
 
   return <div className="caregiver-bento">
     <p className="bento-hint"><CalendarDays />Drag cards to arrange your home screen.</p>
-    {layout && <DraggableWidgetGrid items={layout} maxColumns={4} cellSize={260} gap={14} radius={22} onChange={next => localStorage.setItem(LAYOUT_KEY, JSON.stringify(next.map(w => w.id)))} renderItem={render} />}
+    {layout && <DraggableWidgetGrid items={layout} maxColumns={4} cellSize={260} gap={14} radius={22} onChange={next => localStorage.setItem(layoutKey, JSON.stringify(next.map(w => w.id)))} renderItem={render} />}
   </div>;
 }

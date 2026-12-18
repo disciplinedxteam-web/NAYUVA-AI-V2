@@ -1,3 +1,4 @@
+import { doctorName } from '@/lib/staff-domain';
 import { Scheduler } from './appointment-scheduler';
 import { SearchToggle } from '@/components/ui/search-toggle';
 import { CareTicket } from './care-ticket';
@@ -106,10 +107,10 @@ export function MilanWorkspace({ data, role, busy, run, onDocument }: { data: Da
           const status = pending ? `Requested ${reqLabel}` : documented ? 'Documented' : caregiverStatus(a.status);
           const fields = role === 'care-team'
             ? [{ label: 'Caregiver', value: b?.caregiver_name ?? '—' }, { label: 'Date & time', value: when }, { label: 'Status', value: status }]
-            : [{ label: 'Doctor', value: 'Dr. Ananya Rao' }, { label: 'Date & time', value: when }, { label: 'Reason', value: a.reason }];
+            : [{ label: 'Doctor', value: doctorName(data, a.baby_id) }, { label: 'Date & time', value: when }, { label: 'Reason', value: a.reason }];
           const note = data.notes.find(n => n.appointment_id === a.id);
           const plan = (b?.plan ?? {}) as Record<string, string>;
-          const docs = note ? <DocumentActions meta={{ kind: isOnline ? 'online' : 'encounter', babyName: b?.baby_name ?? 'Baby', caregiverName: b?.caregiver_name ?? '—', dob: plan['dob'], gestation: plan['gestationalAge'], reason: a.reason, when, clinician: 'Dr. Ananya Rao' }} card={parseCard(note.observations)} /> : null;
+          const docs = note ? <DocumentActions meta={{ kind: isOnline ? 'online' : 'encounter', babyName: b?.baby_name ?? 'Baby', caregiverName: b?.caregiver_name ?? '—', dob: plan['dob'], gestation: plan['gestationalAge'], reason: a.reason, when, clinician: doctorName(data, a.baby_id) }} card={parseCard(note.observations)} /> : null;
           const cta = (label: string, onClick: () => void, disabled = false) => <Button type="button" className="ticket-cta" disabled={disabled} onClick={onClick}>{label}<ArrowRight size={15} aria-hidden="true" /></Button>;
           let footer: ReactNode;
           if (role === 'care-team') {
