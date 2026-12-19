@@ -21,6 +21,8 @@ export function Onboarding({ onClose }: { onClose: () => void }) {
   useEffect(() => { next.current?.focus(); }, [index]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      // While the language menu is open the keys belong to it, not to the guide.
+      if (e.defaultPrevented || document.querySelector('[role="menu"]')) return;
       if (e.key === 'Escape') onClose();
       else if (e.key === 'ArrowRight') setIndex(i => Math.min(last, i + 1));
       else if (e.key === 'ArrowLeft') setIndex(i => Math.max(0, i - 1));

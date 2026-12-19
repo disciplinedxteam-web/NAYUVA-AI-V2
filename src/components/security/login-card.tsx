@@ -14,6 +14,7 @@ import { DEMO_PASSWORD, LIMITS, errorText, readSecurity, signInSchema, type Area
 import { useGoHome, useSessionJump } from './session';
 import { LanguageMenu } from '@/components/language-provider';
 import { resetGuide } from '@/lib/onboarding';
+import { clearLiveTranslations } from '@/lib/live-translate';
 
 export type DemoProfile = { id: string; name: string; detail: string; email: string; photo?: string | undefined };
 export function LoginCard({ area, eyebrow, title, intro, profileLabel, searchHint, profiles, loading, failed, story, back }: { area: Area; eyebrow: string; title: string; intro: string; profileLabel: string; searchHint: string; profiles: DemoProfile[]; loading: boolean; failed: boolean; story: ReactNode; back: ReactNode }) {
@@ -32,7 +33,7 @@ export function LoginCard({ area, eyebrow, title, intro, profileLabel, searchHin
     try {
       const r = await enter({ data: input.data });
       // A new session must never show the previous person's cached records.
-      qc.clear(); resetGuide(); await goHome(r.kind);
+      qc.clear(); resetGuide(); clearLiveTranslations(); await goHome(r.kind);
     } catch (e) { const status = readSecurity(e)?.status; setError(status === 429 ? '' : status ? errorText(e, 'Unable to sign in.') : 'Unable to sign in. Please try again.'); setBusy(false); }
   }
   // Sends quick requests until the server answers 429; the security notice then shows the wait.

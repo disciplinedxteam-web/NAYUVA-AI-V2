@@ -7,6 +7,7 @@ import { LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { LoadingScreen } from '@/components/loading-screen';
 import { getSession, requireArea, signOut } from '@/lib/care.functions';
+import { clearLiveTranslations } from '@/lib/live-translate';
 import { allowedIn, readSecurity, type AccountKind, type Area } from '@/lib/security';
 
 /** Opens the dashboard that belongs to a role. */
@@ -52,7 +53,7 @@ export function useSessionJump(area: Area) {
 /** Ends the session on the server, forgets everything loaded for that person and returns to the website. */
 export function useSignOut() {
   const end = useServerFn(signOut), qc = useQueryClient(), navigate = useNavigate(); const [busy, setBusy] = useState(false);
-  const run = async () => { if (busy) return; setBusy(true); try { await end(); } catch { /* the session is cleared on the next sign-in either way */ } qc.clear(); await navigate({ to: '/' }); };
+  const run = async () => { if (busy) return; setBusy(true); try { await end(); } catch { /* the session is cleared on the next sign-in either way */ } qc.clear(); clearLiveTranslations(); await navigate({ to: '/' }); };
   return { run, busy };
 }
 export function SignOutButton({ menu = false }: { menu?: boolean }) {

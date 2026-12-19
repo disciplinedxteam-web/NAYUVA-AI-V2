@@ -68,6 +68,12 @@ export const cachedTranslation = (language: LiveLanguage, key: string) => bucket
 export const liveUnavailable = () => unavailable;
 export function onLiveTranslation(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
 
+/** Forgets every saved translation, so wording from one person's records never stays on a shared device after they leave. */
+export function clearLiveTranslations() {
+  window.clearTimeout(saveTimer); saved.clear(); failed.clear();
+  try { for (const language of LIVE_LANGUAGES) localStorage.removeItem(STORE + language); } catch { /* storage blocked: nothing was saved */ }
+}
+
 /** Chooses the language new phrases are translated into; an empty value (English) stops all requests. */
 export function setLiveLanguage(language: LiveLanguage | '') {
   if (language === active) return;
