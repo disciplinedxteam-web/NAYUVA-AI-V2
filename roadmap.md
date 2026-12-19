@@ -1,20 +1,15 @@
 # Roadmap
 
-## Current request: WHO questions, triage rules, weight chart, language, vaccinations
-- [x] Svara asks the WHO-based questions for each day's topics, plus danger-sign screening
-- [x] Rule-based Priority / Review / Routine for every topic, with green / yellow / red cards
-- [x] WHO weight chart in Care Updates and Sutra, with care-team weight entry
-- [x] Language choice inside both Svara buttons
-- [x] Care Plan: topics-only protocol table and Vaccinations step with Svara reminders
-- [x] Tests (150 pass) and on-screen check of cards, chart, Care Plan steps and language picker
-- [x] Code review findings applied: question list always fits the agent limit, weights are dated only when the caregiver says when, unreadable answers never give a Routine card
-- [ ] Record a weight from the chart on screen and confirm the new point appears — not yet tried, to avoid adding test data
-- [ ] A real Svara conversation end to end with the new questions, category and language — needs a live call
-- [ ] Neonatal clinician sign-off on the question wording and triage thresholds; check the weight reference values against the official WHO tables
-
-## Earlier
-- [ ] Remove leftover check data (test doctor "Dr. Neha Kapoor", one escalated Aarav check-in) — waits on your approval of a data change
+## Current request: demo data, reminders, Svara language, doctor appointments, softer cards
+- [ ] Demo data: 12 babies (none above day 30, 3–4 per doctor), 30+ check-in scenarios, appointments with documents, weights for every chart, Taal variety, Sutra chats, staff activity
+- [ ] Hide the two test doctors (Dr. Neha Kapoor, Dr. dr, raksha) from the doctor login
+- [ ] Reminders in the bell: caregivers (check-in due / missed, appointment tomorrow / missed), nurses and doctors (missed check-ins and appointments, escalations)
+- [ ] Svara greets in the chosen language from the first sentence
+- [ ] Doctors can schedule appointments in Milan
+- [ ] Softer, slightly glassy green / yellow / red cards
+- [ ] Tests and on-screen checks
 
 ## Waiting on real-world checks
-- [ ] A real Svara phone call through caregiver approval — needs an actual consented call and the Sarvam agent published
+- [ ] A real Svara conversation end to end (questions, category, chosen language) — needs a live call and the Sarvam agent published
 - [ ] A full online visit between two people — needs two devices
+- [ ] Neonatal clinician sign-off on question wording and triage thresholds; check weight reference values against the official WHO tables
