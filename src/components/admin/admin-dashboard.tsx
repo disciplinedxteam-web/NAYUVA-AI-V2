@@ -13,6 +13,7 @@ import { WorkspaceHeading } from '@/components/care/workspace-heading';
 import { HaloNotification } from '@/components/care/halo-notification';
 import { ProfileMenu } from '@/components/care/dashboard';
 import { createStaff, getAdminData } from '@/lib/care.functions';
+import { errorText, readSecurity } from '@/lib/security';
 import logo from '@/assets/nayuva-logo.png.asset.json';
 import flower from '@/assets/flower-pink-left.png';
 import flowerRight from '@/assets/flower-pink-right.png';
@@ -35,7 +36,8 @@ const fmtDay = (d: string) => new Date(d).toLocaleDateString('en-IN', { timeZone
 const initial = (name: string) => name.replace(/^Dr\.\s*/, '').charAt(0).toUpperCase();
 const tone = (status: string) => ['On track', 'Active'].includes(status) ? 'active' : ['Behind', 'Quiet'].includes(status) ? 'overdue' : ['Needs attention', 'Inactive'].includes(status) ? 'unresponsive' : 'not-yet-due';
 const tel = (phone: string) => phone.replace(/[^\d+]/g, '');
-const sessionGone = (e: unknown) => e instanceof Error && /demo account|demo dashboard|staff profile/i.test(e.message);
+const sessionGone = (e: unknown) => readSecurity(e)?.status === 401;
+const roleName = (role: string) => role === 'doctor' ? 'Doctor' : role === 'nurse' ? 'Nurse' : role === 'admin' ? 'Admin' : 'Visitor';
 
 export function AdminDashboard({ section }: { section: AdminSection }) {
   const get = useServerFn(getAdminData); const navigate = useNavigate();
@@ -70,7 +72,7 @@ function Stat({ label, value, hint, Icon, to }: { label: string; value: ReactNod
 }
 function ActivityList({ entries, empty }: { entries: Entry[]; empty: string }) {
   if (!entries.length) return <p className="care-empty">{empty}</p>;
-  return <ul className="admin-activity">{entries.map(e => <li key={e.id}><span className="patient-initial">{initial(e.staff_name)}</span><div><strong>{e.staff_name} <em>{e.staff_role === 'doctor' ? 'Doctor' : 'Nurse'}</em></strong><p>{e.detail || e.action}</p></div><time dateTime={e.created_at}>{fmt(e.created_at)}</time></li>)}</ul>;
+  return <ul className="admin-activity">{entries.map(e => <li key={e.id}><span className="patient-initial">{initial(e.staff_name)}</span><div><strong>{e.staff_name} <em>{roleName(e.staff_role)}</em></strong><p>{e.detail || e.action}</p></div><time dateTime={e.created_at}>{fmt(e.created_at)}</time></li>)}</ul>;
 }
 
 function AdminHome({ data }: { data: Data }) {
@@ -183,21 +185,21 @@ function StaffDirectory({ data }: { data: Data }) {
     <div className="ws-bar"><SearchToggle label="Search staff" placeholder="Search name or designation" value={search} onChange={setSearch}><Button className="ws-bar-action" onClick={() => setAdding(true)}><Plus />Add staff member</Button></SearchToggle></div>
     {group('Doctors', data.doctors, s => 'assigned' in s ? `${s.assigned} assigned ${s.assigned === 1 ? 'baby' : 'babies'}` : '')}
     {group('Nurses', data.nurses, s => 'triaged' in s ? `${s.triaged} check-ins triaged` : '')}
-    <Dialog open={adding} onOpenChange={setAdding}><DialogContent className="admin-staff-dialog">{adding && <StaffForm onDone={name => { setAdding(false); setNotice(`${name} was added and can now sign in.`); }} />}</DialogContent></Dialog>
+    <Dialog open={adding} onOpenChange={setAdding}><DialogContent className="admin-staff-dialog">{adding && <StaffForm onDone={(name, email) => { setAdding(false); setNotice(email ? `${name} was added and can sign in as ${email} with the demo password.` : `${name} was added, but the login could not be created. Please add them again.`); }} />}</DialogContent></Dialog>
   </>;
 }
 
-function StaffForm({ onDone }: { onDone: (name: string) => void }) {
+function StaffForm({ onDone }: { onDone: (name: string, email: string | null) => void }) {
   const create = useServerFn(createStaff); const qc = useQueryClient();
   const [role, setRole] = useState<'doctor' | 'nurse'>('doctor'), [name, setName] = useState(''), [title, setTitle] = useState(''), [phone, setPhone] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
   async function submit() {
     if (name.trim().length < 2) { setError('Enter the full name'); return; } if (title.trim().length < 2) { setError('Enter the designation'); return; }
     setBusy(true); setError('');
-    try { const r = await create({ data: { name, role, title, phone } }); await qc.invalidateQueries({ queryKey: ['admin-data'] }); await qc.invalidateQueries({ queryKey: ['staff-demo-directory'] }); onDone(r.name); }
-    catch (e) { setError(e instanceof Error ? e.message : 'The staff profile could not be created.'); setBusy(false); }
+    try { const r = await create({ data: { name, role, title, phone } }); await qc.invalidateQueries({ queryKey: ['admin-data'] }); await qc.invalidateQueries({ queryKey: ['staff-demo-directory'] }); onDone(r.name, r.email); }
+    catch (e) { setError(errorText(e, 'The staff profile could not be created.')); setBusy(false); }
   }
   return <form className="admin-staff-form" onSubmit={e => { e.preventDefault(); void submit(); }}>
-    <DialogTitle>Add staff member</DialogTitle><DialogDescription>Create a doctor or nurse profile. They can sign in from the staff login right away.</DialogDescription>
+    <DialogTitle>Add staff member</DialogTitle><DialogDescription>Create a doctor or nurse profile. A login email is made from their first name and they can sign in right away with the demo password.</DialogDescription>
     <label className="care-field"><span>Role</span><select aria-label="Role" value={role} onChange={e => setRole(e.target.value === 'nurse' ? 'nurse' : 'doctor')}><option value="doctor">Doctor</option><option value="nurse">Nurse</option></select></label>
     <label className="care-field"><span>Full name</span><input aria-label="Full name" value={name} onChange={e => setName(e.target.value)} maxLength={100} placeholder={role === 'doctor' ? 'Dr. Neha Kapoor' : 'Anita George'} /></label>
     <label className="care-field"><span>Designation</span><input aria-label="Designation" value={title} onChange={e => setTitle(e.target.value)} maxLength={100} placeholder={role === 'doctor' ? 'Paediatrician' : 'Staff Nurse · NICU'} /></label>
@@ -219,9 +221,10 @@ function AuditTable({ title, entries }: { title: string; entries: Entry[] }) {
 }
 function AuditLogs({ data }: { data: Data }) {
   return <>
-    <WorkspaceHeading title="Audit Logs" description="Every action taken by doctors and nurses, kept separately. Baby and caregiver details are never recorded here." />
+    <WorkspaceHeading title="Audit Logs" description="Every action taken by doctors and nurses, plus every sign-in, refused request and paused sign-in. Baby and caregiver details are never recorded here." />
     <AuditTable title="Doctor audit log" entries={data.audit.filter(e => e.staff_role === 'doctor')} />
     <AuditTable title="Nurse audit log" entries={data.audit.filter(e => e.staff_role === 'nurse')} />
+    <AuditTable title="Sign-in and access log" entries={data.security} />
     <p className="admin-audit-note"><ShieldCheck aria-hidden="true" />Audit entries are written by the system when a staff member acts and cannot be edited.</p>
   </>;
 }

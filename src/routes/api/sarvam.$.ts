@@ -23,10 +23,15 @@ export const Route = createFileRoute('/api/sarvam/$')({
         const token = cookie(request, 'nayuva_demo');
         if (!token) return Response.json({ error: 'Unauthorized' }, { status: 401 });
         const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
+        const tokenHash = await hash(token);
+        const { waitSeconds } = await import('@/lib/care-session.server'); const { LIMITS } = await import('@/lib/security');
+        const wait = await waitSeconds(`voice-url:${tokenHash.slice(0, 32)}`, LIMITS.voiceTool);
+        if (wait > 0) return Response.json({ error: 'Too many requests' }, { status: 429, headers: { 'Retry-After': String(wait) } });
         const { data: session } = await db.from('demo_sessions').select('role,caregiver_profile_id')
-          .eq('token_hash', await hash(token)).gt('expires_at', new Date().toISOString()).single();
-        if (!session || session.role !== 'caregiver' || !session.caregiver_profile_id)
-          return Response.json({ error: 'Unauthorized' }, { status: 401 });
+          .eq('token_hash', tokenHash).gt('expires_at', new Date().toISOString()).single();
+        if (!session) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+        // Signed in, but not as the baby's own family: a role refusal, not a missing sign-in.
+        if (session.role !== 'caregiver' || !session.caregiver_profile_id) return Response.json({ error: 'Only the baby\u2019s own family can start a Svara check-in.' }, { status: 403 });
         const url = new URL(request.url);
         const checkinId = url.pathname.split('/')[3];
         if (!checkinId || !/^[0-9a-f-]{36}$/i.test(checkinId)) return Response.json({error:'Start your scheduled check-in first.'},{status:403});

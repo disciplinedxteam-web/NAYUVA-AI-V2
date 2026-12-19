@@ -1,3 +1,4 @@
+import { SecurityScreen } from "@/components/security/security-screen";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -122,7 +123,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <LanguageProvider><Outlet /><SiteIntro /></LanguageProvider>
+      <LanguageProvider><Outlet /><SiteIntro /><SecurityScreen /></LanguageProvider>
     </QueryClientProvider>
   );
 }

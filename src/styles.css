@@ -3155,3 +3155,43 @@ a.chat-picker-item { text-decoration:none; color:inherit; }
 .appt-popup-todo { margin-top:12px; padding-top:12px; border-top:1px dashed var(--border); font-size:13px; line-height:1.5; }
 .appt-popup-actions { display:flex; justify-content:flex-end; gap:8px; }
 @media (prefers-reduced-motion: reduce) { .missed-orb { animation:none !important; } }
+
+/* Sign-in fields, sign out and the 403 / 429 security notice */
+.entry-fields { display:flex; flex-direction:column; gap:12px; }
+.entry-field { display:flex; flex-direction:column; gap:6px; }
+.entry-field > label { font-size:12px; font-weight:700; }
+.entry-field input { min-height:44px; background:var(--glass-input); font-size:13px; }
+.entry-password { position:relative; display:block; }
+.entry-password input { padding-right:46px; }
+.entry-password button { position:absolute; right:4px; top:50%; transform:translateY(-50%); color:var(--muted-foreground); }
+.entry-access-note strong { color:var(--primary-deep); font-weight:700; }
+.entry-limit-test { align-self:center; display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:999px; font-size:11px; font-weight:600; color:var(--muted-foreground); border:1px dashed color-mix(in oklab, var(--primary) 35%, var(--border)); transition:color .2s ease, border-color .2s ease; }
+.entry-limit-test svg { width:13px; height:13px; }
+.entry-limit-test:hover:not(:disabled), .entry-limit-test:focus-visible { color:var(--primary-deep); border-color:var(--primary); outline:none; }
+.entry-limit-test:disabled { opacity:.7; }
+.caregiver-entry .entry-selection { gap:16px; }
+.guard-wait { min-height:100svh; display:grid; place-items:center; padding:32px; text-align:center; }
+.guard-wait h1 { font-size:22px; font-weight:700; margin-bottom:8px; }
+.guard-wait p { color:var(--muted-foreground); margin-bottom:16px; }
+.ps-signout { display:flex; align-items:center; justify-content:space-between; gap:16px; padding-top:18px; border-top:1px solid var(--border); }
+.ps-signout strong, .ps-signout small { display:block; }
+.ps-signout strong { font-size:14px; }
+.ps-signout small { font-size:11px; color:var(--muted-foreground); margin-top:4px; }
+@media (max-width:560px) { .ps-signout { flex-direction:column; align-items:flex-start; } }
+.security-screen { --security-tone:var(--destructive); position:fixed; inset:0; z-index:400; display:grid; place-items:center; padding:24px; background:color-mix(in oklab, var(--background) 82%, transparent); backdrop-filter:blur(18px); animation:security-in .25s ease both; }
+.security-screen.is-limited { --security-tone:oklch(.68 .15 70); }
+.security-card { width:100%; max-width:460px; display:flex; flex-direction:column; align-items:center; gap:14px; padding:36px 30px; text-align:center; border-radius:24px; background:var(--card); border:1px solid color-mix(in oklab, var(--security-tone) 35%, var(--border)); box-shadow:0 30px 70px -30px color-mix(in oklab, var(--security-tone) 55%, transparent); }
+.security-icon { width:64px; height:64px; display:grid; place-items:center; border-radius:20px; color:var(--security-tone); background:color-mix(in oklab, var(--security-tone) 12%, var(--card)); }
+.security-icon svg { width:30px; height:30px; }
+.security-code { padding:5px 12px; border-radius:999px; font-size:12px; font-weight:800; letter-spacing:.04em; color:var(--security-tone); background:color-mix(in oklab, var(--security-tone) 10%, var(--card)); border:1px solid color-mix(in oklab, var(--security-tone) 30%, transparent); }
+.is-limited .security-code, .is-limited .security-icon { color:oklch(.45 .12 70); }
+.security-card h1 { font-size:22px; line-height:1.3; font-weight:750; }
+.security-reason { font-size:14px; line-height:1.6; color:var(--muted-foreground); }
+.security-timer { display:flex; align-items:baseline; gap:6px; margin-top:4px; }
+.security-timer strong { font-size:52px; line-height:1; font-weight:800; font-variant-numeric:tabular-nums; color:var(--foreground); }
+.security-timer span { font-size:13px; color:var(--muted-foreground); }
+.security-bar { width:100%; height:6px; border-radius:999px; overflow:hidden; background:color-mix(in oklab, var(--security-tone) 14%, var(--card)); }
+.security-bar i { display:block; height:100%; border-radius:inherit; background:var(--security-tone); transition:width 1s linear; }
+.security-next { font-size:12px; color:var(--muted-foreground); }
+@keyframes security-in { from { opacity:0; } to { opacity:1; } }
+@media (prefers-reduced-motion:reduce) { .security-screen { animation:none; } .security-bar i { transition:none; } }

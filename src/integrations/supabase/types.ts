@@ -738,6 +738,55 @@ export type Database = {
           },
         ]
       }
+      login_accounts: {
+        Row: {
+          caregiver_profile_id: string | null
+          created_at: string
+          demo: boolean
+          email: string
+          id: string
+          password_hash: string
+          staff_id: string | null
+          workspace: string
+        }
+        ComputedFields: never
+        Insert: {
+          caregiver_profile_id?: string | null
+          created_at?: string
+          demo?: boolean
+          email: string
+          id?: string
+          password_hash: string
+          staff_id?: string | null
+          workspace?: string
+        }
+        Update: {
+          caregiver_profile_id?: string | null
+          created_at?: string
+          demo?: boolean
+          email?: string
+          id?: string
+          password_hash?: string
+          staff_id?: string | null
+          workspace?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "login_accounts_caregiver_profile_id_fkey"
+            columns: ["caregiver_profile_id"]
+            isOneToOne: true
+            referencedRelation: "care_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "login_accounts_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: true
+            referencedRelation: "clinical_staff"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       online_appointments: {
         Row: {
           appointment_id: string
@@ -853,6 +902,28 @@ export type Database = {
           translations?: NonNullable<Json>
           validation?: NonNullable<Json>
           version?: number
+        }
+        Relationships: []
+      }
+      rate_limits: {
+        Row: {
+          blocked_until: string | null
+          count: number
+          key: string
+          window_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_until?: string | null
+          count?: number
+          key: string
+          window_start?: string
+        }
+        Update: {
+          blocked_until?: string | null
+          count?: number
+          key?: string
+          window_start?: string
         }
         Relationships: []
       }
@@ -987,6 +1058,16 @@ export type Database = {
       confirm_svara_card: {
         Args: { p_baby: string; p_session: string; p_summary: string }
         Returns: string
+      }
+      hit_rate_limit: {
+        Args: {
+          p_block: number
+          p_cost?: number
+          p_key: string
+          p_limit: number
+          p_window: number
+        }
+        Returns: number
       }
     }
     Enums: {

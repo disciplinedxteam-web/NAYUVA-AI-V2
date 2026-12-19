@@ -19,6 +19,9 @@ export const Route = createFileRoute('/api/public/sarvam-observations')({
         let body: unknown = {}; try { body = await request.json(); } catch { /* empty */ }
         const r = schema.safeParse(unwrap(body));
         if (!r.success) return Response.json({ saved: false, error: 'check_in_id, question_id and answer are required' }, { status: 400 });
+        const { waitSeconds } = await import('@/lib/care-session.server'); const { LIMITS } = await import('@/lib/security');
+        const wait = await waitSeconds(`voice-a:${r.data.check_in_id}`, LIMITS.voiceTool);
+        if (wait > 0) return Response.json({ saved: false, error: 'too many requests' }, { status: 429, headers: { 'Retry-After': String(wait) } });
         const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
         const { data: s } = await db.from('checkin_sessions').select('id,baby_id,status,created_at').eq('id', r.data.check_in_id).maybeSingle();
         if (!s || s.status === 'submitted' || Date.now() - new Date(s.created_at).getTime() > 2 * 86400000) return Response.json({ saved: false, error: 'check-in not found' }, { status: 404 });

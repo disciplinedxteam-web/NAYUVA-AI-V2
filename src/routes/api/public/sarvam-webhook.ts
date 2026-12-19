@@ -33,6 +33,9 @@ export const Route = createFileRoute('/api/public/sarvam-webhook')({
         const parsed = payload.safeParse(raw);
         if (!parsed.success) return new Response('Invalid payload', { status: 400 });
         const p = parsed.data;
+        const { waitSeconds } = await import('@/lib/care-session.server'); const { LIMITS } = await import('@/lib/security');
+        const wait = await waitSeconds(`voice-hook:${p.attempt_id}`, LIMITS.voiceTool);
+        if (wait > 0) return new Response('Too many requests', { status: 429, headers: { 'Retry-After': String(wait) } });
         const { webhookToken, safeEqual } = await import('@/lib/svara-webhook-auth');
         const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
         // Match only by attempt_id saved when we placed the call; metadata never selects a record by itself.

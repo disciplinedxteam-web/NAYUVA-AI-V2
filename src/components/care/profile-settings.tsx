@@ -5,6 +5,7 @@ import { GlassToggle } from '@/components/ui/glass-toggle';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient } from '@tanstack/react-query';
 import { saveProfilePhoto } from '@/lib/care.functions';
+import { SignOutButton } from '@/components/security/session';
 
 import { profileDefaults, profilePreferenceKey, readProfilePrefs, type ProfilePrefs } from '@/lib/profile-preferences';
 
@@ -55,5 +56,6 @@ export function ProfileSettings({ role, defaultName, relationship, profileId, sh
       {!team && <div className="care-field"><span>Check-in reminders</span><GlassToggle value={p.reminders} onChange={v => set('reminders', v)} options={['WhatsApp', 'SMS', 'Off'].map(k => ({ key: k, label: k }))} /></div>}
     </div>
     <div className="ps-footer"><small>Your photo is shown to the people you chat with. It never changes care records.</small><Button onClick={() => void save()}>{saved ? <><Check />Saved</> : 'Save profile'}</Button></div>
+    <div className="ps-signout"><div><strong>Sign out of this device</strong><small>You stay signed in here until you sign out. Sign out to open a different account.</small></div><SignOutButton /></div>
   </section>;
 }

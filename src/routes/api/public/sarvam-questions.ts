@@ -20,6 +20,10 @@ export const Route = createFileRoute('/api/public/sarvam-questions')({
         let body: unknown = {}; try { body = await request.json(); } catch { /* empty */ }
         const id = readId(body);
         if (!id) return json({ error: 'check_in_id missing or invalid' }, 400);
+        // One check-in can only ask so often, so a stolen id cannot be used to flood the service.
+        const { waitSeconds } = await import('@/lib/care-session.server'); const { LIMITS } = await import('@/lib/security');
+        const wait = await waitSeconds(`voice-q:${id}`, LIMITS.voiceTool);
+        if (wait > 0) return Response.json({ error: 'too many requests' }, { status: 429, headers: { 'Retry-After': String(wait) } });
         const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
         const { data: s } = await db.from('checkin_sessions').select('id,baby_id,status,created_at,plan_snapshot,question_ids').eq('id', id).maybeSingle();
         // Only live, recent sessions are a valid capability.

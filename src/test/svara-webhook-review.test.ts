@@ -14,6 +14,8 @@ describe('phone webhook never auto-delivers', () => {
     vi.stubEnv('SARVAM_API_KEY', 'synthetic-test-key'); vi.clearAllMocks(); mocks.updates = [];
     mocks.session = { id: 'synthetic-session', baby_id: 'synthetic-baby', status: 'in_progress', plan_snapshot: {} };
     mocks.token.mockResolvedValue('test-signature');
+    // The request limit is the only database function this endpoint may call; 0 means "allowed".
+    mocks.rpc.mockResolvedValue({ data: 0, error: null });
     mocks.draft.mockResolvedValue({ summary: '{"synthetic":"draft"}' });
     mocks.from.mockImplementation((table: string) => {
       const result = { data: table === 'caregiver_responses' ? [{ topic: 'Feeding', original_text: 'Four feeds' }, { topic: 'Urine', original_text: 'Six nappies' }] : mocks.session, error: null };
@@ -29,7 +31,7 @@ describe('phone webhook never auto-delivers', () => {
     const response = await callback();
     expect(await response.json()).toEqual({ ok: true, draft: true, submitted: false });
     expect(mocks.updates.at(-1)?.['status']).toBe('awaiting_confirmation');
-    expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.rpc.mock.calls.every(c => c[0] === 'hit_rate_limit')).toBe(true);
     expect(mocks.from.mock.calls.map(c => c[0])).not.toContain('health_cards');
   });
   it('preserves pending drafts on repeated provider callbacks', async () => {
@@ -39,10 +41,16 @@ describe('phone webhook never auto-delivers', () => {
   });
   it('does not draft or send unanswered calls', async () => {
     expect(await (await callback('no_answer')).json()).toEqual({ ok: true, draft: false });
-    expect(mocks.draft).not.toHaveBeenCalled(); expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.draft).not.toHaveBeenCalled(); expect(mocks.rpc.mock.calls.every(c => c[0] === 'hit_rate_limit')).toBe(true);
   });
   it('rejects unauthenticated callbacks before changing a record', async () => {
     expect((await callback('completed', 'wrong-signature')).status).toBe(401);
-    expect(mocks.updates).toHaveLength(0); expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.updates).toHaveLength(0); expect(mocks.rpc.mock.calls.every(c => c[0] === 'hit_rate_limit')).toBe(true);
+  });
+  it('answers 429 with a wait time when the same call reports too often, without touching the record', async () => {
+    mocks.rpc.mockResolvedValue({ data: 30, error: null });
+    const response = await callback();
+    expect(response.status).toBe(429); expect(response.headers.get('Retry-After')).toBe('30');
+    expect(mocks.updates).toHaveLength(0); expect(mocks.draft).not.toHaveBeenCalled();
   });
 });
