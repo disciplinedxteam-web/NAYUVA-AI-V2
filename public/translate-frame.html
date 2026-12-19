@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Nayuva translation helper</title>
+<style>#stage > div { position: absolute; left: 0; top: 60px; width: 520px; }</style>
+</head>
+<body>
+<!-- Hidden helper: Google's free page translator works on the phrases placed in #stage, never on the app's own screens. -->
+<div id="google_translate_element"></div>
+<div id="stage"></div>
+<script>
+function nayuvaTranslateInit() {
+  new google.translate.TranslateElement({ pageLanguage: 'en', includedLanguages: 'hi,te', autoDisplay: false }, 'google_translate_element');
+}
+</script>
+<script src="https://translate.google.com/translate_a/element.js?cb=nayuvaTranslateInit"></script>
+</body>
+</html>

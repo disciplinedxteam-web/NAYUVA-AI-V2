@@ -12,6 +12,8 @@ import { BrandWordmark } from '@/components/brand-wordmark';
 import { securityProbe, signIn } from '@/lib/care.functions';
 import { DEMO_PASSWORD, LIMITS, errorText, readSecurity, signInSchema, type Area } from '@/lib/security';
 import { useGoHome, useSessionJump } from './session';
+import { LanguageMenu } from '@/components/language-provider';
+import { resetGuide } from '@/lib/onboarding';
 
 export type DemoProfile = { id: string; name: string; detail: string; email: string; photo?: string | undefined };
 export function LoginCard({ area, eyebrow, title, intro, profileLabel, searchHint, profiles, loading, failed, story, back }: { area: Area; eyebrow: string; title: string; intro: string; profileLabel: string; searchHint: string; profiles: DemoProfile[]; loading: boolean; failed: boolean; story: ReactNode; back: ReactNode }) {
@@ -30,7 +32,7 @@ export function LoginCard({ area, eyebrow, title, intro, profileLabel, searchHin
     try {
       const r = await enter({ data: input.data });
       // A new session must never show the previous person's cached records.
-      qc.clear(); await goHome(r.kind);
+      qc.clear(); resetGuide(); await goHome(r.kind);
     } catch (e) { const status = readSecurity(e)?.status; setError(status === 429 ? '' : status ? errorText(e, 'Unable to sign in.') : 'Unable to sign in. Please try again.'); setBusy(false); }
   }
   // Sends quick requests until the server answers 429; the security notice then shows the wait.
@@ -42,6 +44,7 @@ export function LoginCard({ area, eyebrow, title, intro, profileLabel, searchHin
   const off = busy || jump.signedIn;
   return <main className="caregiver-entry page-shell">
     {back}
+    <div className="entry-language"><LanguageMenu /></div>
     <section className="entry-access-card" aria-label={`${eyebrow} sign-in`}>
       <form className="entry-selection" noValidate onSubmit={e => { e.preventDefault(); void submit(); }}>
         <Link to="/" className="entry-logo-square brand-spin" aria-label="Nayuva AI home"><img src={logo.url} alt="Nayuva AI logo" /></Link>

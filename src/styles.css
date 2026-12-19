@@ -3270,3 +3270,67 @@ a.chat-picker-item { text-decoration:none; color:inherit; }
 @media (max-width:760px) { .report-grid { grid-template-columns:minmax(0,1fr); } .report-donut { grid-template-columns:minmax(0,1fr); } .report-kpis strong { font-size:26px; } }
 /* Admin staff directory shown through the shared toggle */
 .admin-staff-group > h2 { font-size:17px; }
+
+/* Language switch above full-screen layers, and its placement on the website header and sign-in screens */
+.pill-menu { z-index: 700; }
+.header-actions { display: flex; align-items: center; gap: 8px; }
+.entry-language { position: fixed; top: 22px; right: 28px; z-index: 40; }
+@media (max-width: 700px) { .entry-language { top: 12px; right: 12px; } }
+
+/* Caregiver guide: five full-page steps before the dashboard */
+.onboarding { position: fixed; inset: 0; z-index: 500; display: flex; flex-direction: column; overflow-y: auto; background-color: var(--background); background-image: var(--nayuva-texture); background-size: cover; color: var(--foreground); animation: onb-in .35s ease both; }
+.onb-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 22px 28px; }
+.onb-brand { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.onb-brand img { width: 36px; height: 36px; border-radius: 10px; }
+.onb-top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.onb-skip { border-radius: 999px; font-weight: 650; color: var(--primary-deep); }
+.onb-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; width: min(980px, 100%); margin-inline: auto; padding: 8px 24px 40px; }
+.onb-steps { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; list-style: none; margin: 0; padding: 0; }
+.onb-steps button { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 4px 16px 4px 4px; border-radius: 999px; border: 1px solid var(--border); background: var(--glass-surface); backdrop-filter: blur(14px); box-shadow: var(--shadow-control); font-size: 13px; font-weight: 650; color: var(--muted-foreground); cursor: pointer; transition: color .25s ease, background .25s ease, transform .2s ease; }
+.onb-steps button:hover { transform: translateY(-1px); }
+.onb-steps button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.onb-steps b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 999px; background: color-mix(in oklab, var(--primary) 14%, transparent); color: var(--primary-deep); font-size: 12px; font-weight: 700; transition: background .25s ease, color .25s ease; }
+.onb-steps b svg { width: 14px; height: 14px; }
+.onb-steps button[aria-current="step"] { color: var(--foreground); background: color-mix(in oklab, var(--card) 78%, transparent); }
+.onb-steps button[aria-current="step"] b, .onb-steps button.is-done b { background: var(--gradient-rose); color: var(--primary-foreground); }
+.onb-card { width: 100%; min-height: 360px; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); border-radius: 32px; overflow: hidden; border: 1px solid color-mix(in oklab, var(--border) 80%, transparent); background: var(--glass-surface); backdrop-filter: blur(22px); box-shadow: 0 34px 70px -40px oklch(0.42 0.09 2 / .5), inset 0 1px 0 oklch(1 0 0 / .6); }
+.onb-visual { display: grid; place-items: center; padding: 28px; background: linear-gradient(155deg, color-mix(in oklab, var(--primary) 16%, transparent), transparent 70%); animation: onb-pop .5s cubic-bezier(.2,.8,.2,1) both; }
+.onb-visual .character-video { width: min(100%, 320px); }
+.onb-copy { display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 44px 48px; animation: onb-slide .45s cubic-bezier(.2,.8,.2,1) both; }
+.onb-count { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--primary-deep); }
+.onb-copy h1 { font-size: clamp(1.75rem, 2.8vw, 2.5rem); font-weight: 700; line-height: 1.18; letter-spacing: -.01em; text-wrap: balance; }
+.onb-text { font-size: 17px; line-height: 1.6; color: var(--muted-foreground); max-width: 30rem; }
+.onb-foot { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.onb-foot button { border-radius: 999px; height: 46px; padding-inline: 20px; font-weight: 650; }
+.onb-next { background: var(--gradient-rose); color: var(--primary-foreground); box-shadow: var(--shadow-control); }
+.onb-next:hover { filter: brightness(1.06); }
+.onb-logo { display: grid; place-items: center; width: 190px; height: 190px; border-radius: 48px; background: color-mix(in oklab, var(--card) 70%, transparent); border: 1px solid color-mix(in oklab, var(--primary) 22%, transparent); box-shadow: 0 24px 50px -28px oklch(0.42 0.09 2 / .55); animation: onb-float 5s ease-in-out infinite; }
+.onb-logo img { width: 116px; height: 116px; border-radius: 28px; }
+.onb-voice { position: relative; display: grid; place-items: center; width: 210px; height: 210px; }
+.onb-voice span { position: relative; display: grid; place-items: center; width: 104px; height: 104px; border-radius: 999px; background: var(--gradient-rose); color: var(--primary-foreground); box-shadow: 0 20px 40px -18px oklch(0.42 0.09 2 / .6); }
+.onb-voice span svg { width: 40px; height: 40px; }
+.onb-voice i { position: absolute; inset: 53px; border-radius: 999px; border: 2px solid color-mix(in oklab, var(--primary) 45%, transparent); animation: onb-ripple 2.6s ease-out infinite; }
+.onb-voice i + i { animation-delay: 1.3s; }
+@keyframes onb-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes onb-slide { from { opacity: 0; transform: translateX(22px); } to { opacity: 1; transform: none; } }
+@keyframes onb-pop { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes onb-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes onb-ripple { from { transform: scale(1); opacity: .9; } to { transform: scale(2); opacity: 0; } }
+@media (max-width: 760px) {
+  .onb-top { padding: 14px 16px; }
+  .onb-body { justify-content: flex-start; gap: 16px; padding: 4px 16px 28px; }
+  .onb-steps button { padding-right: 4px; }
+  .onb-steps button span { display: none; }
+  .onb-steps button[aria-current="step"] { padding-right: 14px; }
+  .onb-steps button[aria-current="step"] span { display: inline; }
+  .onb-card { grid-template-columns: minmax(0, 1fr); min-height: 0; border-radius: 26px; }
+  .onb-visual { padding: 22px 22px 0; background: none; }
+  .onb-visual .character-video { width: min(100%, 230px); }
+  .onb-brand .brand-wordmark { display: none; }
+  .onb-logo { width: 140px; height: 140px; border-radius: 36px; }
+  .onb-logo img { width: 86px; height: 86px; border-radius: 22px; }
+  .onb-voice { width: 160px; height: 160px; }
+  .onb-voice i { inset: 28px; }
+  .onb-copy { padding: 22px 24px 30px; text-align: center; align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) { .onboarding, .onb-visual, .onb-copy, .onb-logo, .onb-voice i { animation: none; } .onb-steps button { transition: none; } }

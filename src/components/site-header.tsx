@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { MusicToggle } from "@/components/music-toggle";
+import { LanguageMenu } from "@/components/language-provider";
 
 export function SiteHeader({ logo }: { logo: ReactNode }) {
   const [scrolled, setScrolled] = useState(false);
@@ -25,7 +26,7 @@ export function SiteHeader({ logo }: { logo: ReactNode }) {
       <nav aria-label="Main navigation" className="header-links">
         {[["Tutorial for Judges","videos"], ["Products","platform"], ["Team","team"]].map(([label,id]) => <a key={id} href={`#${id}`}>{label}</a>)}
       </nav>
-      <MusicToggle />
+      <div className="header-actions"><LanguageMenu /><MusicToggle /></div>
     </header>
   </div>;
 }

@@ -12,6 +12,7 @@ import { BrandWordmark } from '@/components/brand-wordmark';
 import { WorkspaceHeading } from '@/components/care/workspace-heading';
 import { HaloNotification } from '@/components/care/halo-notification';
 import { ProfileMenu } from '@/components/care/dashboard';
+import { LanguageMenu } from '@/components/language-provider';
 import { createStaff, getAdminData } from '@/lib/care.functions';
 import { errorText, readSecurity } from '@/lib/security';
 import logo from '@/assets/nayuva-logo.png.asset.json';
@@ -55,7 +56,7 @@ export function AdminDashboard({ section }: { section: AdminSection }) {
         {active && section !== 'home' && <div className="sidebar-context"><span>{active.name}</span><small>{section === 'doctors' ? 'Escalations · Visits · Documents' : section === 'nurses' ? 'Triage · Care Plans · Appointments' : section === 'staff' ? 'Doctors · Nurses' : 'Doctors · Nurses'}</small></div>}</nav>
       <ProfileMenu role="admin" label="Hospital Admin" name={data?.me?.name ?? 'Hospital Admin'} />
     </aside>
-    <div className="dashboard-main"><div className="dashboard-content">
+    <div className="dashboard-main"><div className="dashboard-utilities"><LanguageMenu /></div><div className="dashboard-content">
       {q.isError && !sessionGone(q.error) ? <div role="alert"><h1>Unable to load the admin portal</h1><p className="text-muted-foreground my-4">Please try again.</p><Button onClick={() => void q.refetch()}>Try again</Button></div>
         : !data ? <LoadingScreen progress={q.isFetching ? 60 : 90} message="Opening the admin portal…" />
         : section === 'home' ? <AdminHome data={data} />
