@@ -56,7 +56,7 @@ function HBars({ data, name, color = ROSE, empty }: { data: Count[]; name: strin
     <BarChart data={data} layout="vertical" margin={{ left: 4, right: 28, top: 4, bottom: 4 }} accessibilityLayer>
       <XAxis type="number" hide allowDecimals={false} /><YAxis type="category" dataKey="label" width={150} tickLine={false} axisLine={false} />
       <ChartTooltip cursor={false} content={<ChartTooltipContent hideLabel={false} />} />
-      <Bar dataKey="value" fill="var(--color-value)" radius={8} barSize={18} label={{ position: 'right', fontSize: 12, fontWeight: 700 }} />
+      <Bar isAnimationActive={false} dataKey="value" fill="var(--color-value)" radius={8} barSize={18} label={{ position: 'right', fontSize: 12, fontWeight: 700 }} />
     </BarChart>
   </ChartContainer>;
 }
@@ -67,7 +67,7 @@ function Weekly({ r }: { r: MonthlyReport }) {
     <BarChart data={r.weeks} margin={{ left: -18, right: 8, top: 8 }} accessibilityLayer>
       <CartesianGrid vertical={false} /><XAxis dataKey="label" tickLine={false} axisLine={false} tickFormatter={v => `Day ${v}`} /><YAxis allowDecimals={false} tickLine={false} axisLine={false} />
       <ChartTooltip cursor={false} content={<ChartTooltipContent labelFormatter={v => `Days ${v}`} />} /><ChartLegend content={<ChartLegendContent />} />
-      <Bar dataKey="completed" stackId="a" fill="var(--color-completed)" radius={[0, 0, 6, 6]} /><Bar dataKey="missed" stackId="a" fill="var(--color-missed)" radius={[6, 6, 0, 0]} />
+      <Bar isAnimationActive={false} dataKey="completed" stackId="a" fill="var(--color-completed)" radius={[0, 0, 6, 6]} /><Bar isAnimationActive={false} dataKey="missed" stackId="a" fill="var(--color-missed)" radius={[6, 6, 0, 0]} />
     </BarChart>
   </ChartContainer>;
 }
@@ -77,7 +77,7 @@ function Risk({ r }: { r: MonthlyReport }) {
   const config = { value: { label: 'Check-ins' }, red: { label: 'Priority', color: RED }, yellow: { label: 'Review', color: AMBER }, green: { label: 'Routine', color: GREEN } } satisfies ChartConfig;
   return <div className="report-donut">
     <ChartContainer config={config} className="report-chart" style={{ height: 210 }}>
-      <PieChart accessibilityLayer><ChartTooltip content={<ChartTooltipContent nameKey="key" hideLabel />} /><Pie data={data} dataKey="value" nameKey="key" innerRadius={58} outerRadius={90} paddingAngle={3} strokeWidth={0}>{data.map(d => <Cell key={d.key} fill={d.fill} />)}</Pie></PieChart>
+      <PieChart accessibilityLayer><ChartTooltip content={<ChartTooltipContent nameKey="key" hideLabel />} /><Pie isAnimationActive={false} data={data} dataKey="value" nameKey="key" innerRadius={58} outerRadius={90} paddingAngle={3} strokeWidth={0}>{data.map(d => <Cell key={d.key} fill={d.fill} />)}</Pie></PieChart>
     </ChartContainer>
     <ul>{data.map(d => <li key={d.key}><i style={{ background: d.fill }} /><span>{d.label}</span><strong>{d.value}</strong><small>{Math.round(d.value / r.risk.total * 100)}%</small></li>)}</ul>
   </div>;

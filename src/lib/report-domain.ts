@@ -88,7 +88,8 @@ export function buildReport(input: ReportInput, key: string) {
     escalations: { total: escalated.length, resolved, pending: escalated.length - resolved, resolutionRate: pct(resolved, escalated.length) },
     triage: { reviewed: triaged.length, waiting: cards.filter(c => c.triage_status === 'pending').length, safe: cards.filter(c => c.triage_status === 'safe').length, medianMinutes: median(triaged.map(c => Math.max(0, Math.round((Date.parse(c.triaged_at ?? c.created_at) - Date.parse(c.created_at)) / 60000)))) },
     followUpCalls: input.calls.filter(c => within(c.created_at)).length,
-    weeks: weeks.filter((w, i) => w.completed + w.missed > 0 || i < 4),
+    // Weeks that have not started yet are left out, so a month in progress never shows empty future bars.
+    weeks: weeks.filter((w, i) => w.completed + w.missed > 0 || (i < 4 && start + i * 7 * 86400000 <= now)),
     engagement, concerns, conditions,
     languages: tally(babies.map(b => ((b.plan ?? {}) as CarePlan).language || 'Not recorded')),
     channels: { web: sessions.filter(s => s.channel === 'website_voice').length, phone: sessions.filter(s => s.channel === 'phone').length },
