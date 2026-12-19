@@ -3018,13 +3018,27 @@ a.chat-picker-item { text-decoration:none; color:inherit; }
 @media (max-width:1100px) { .admin-stats { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:800px) { .admin-stats { grid-template-columns:repeat(2,minmax(0,1fr)); } .admin-panels { grid-template-columns:1fr; } .admin-staff-group .profile-schedule { display:none; } }
 
-/* Svara triage colours: the whole Care Updates card is tinted by its category. */
-.shine-border.is-triage.tone-routine > .shine-inner { background: color-mix(in oklab, var(--success) 15%, var(--card)); }
-.shine-border.is-triage.tone-review > .shine-inner { background: color-mix(in oklab, var(--triage-review) 42%, var(--card)); }
-.shine-border.is-triage.tone-priority > .shine-inner { background: color-mix(in oklab, var(--destructive) 15%, var(--card)); }
+/* Svara triage colours: the whole Care Updates card carries a soft, slightly glassy tint of its category.
+   The frame is drawn by the card itself so the page texture shows faintly through the tint. */
+.shine-border.is-triage { padding: 0; background: transparent; animation: none; }
+.shine-border.is-triage > .shine-inner { box-sizing: border-box; border: 1.5px solid transparent; border-radius: 18px; backdrop-filter: blur(14px) saturate(1.15); box-shadow: inset 0 1px 0 color-mix(in oklab, white 60%, transparent), var(--shadow-card-hover); }
+.shine-border.is-triage.tone-routine > .shine-inner { background: color-mix(in oklab, var(--success) 9%, color-mix(in oklab, var(--card) 78%, transparent)); border-color: color-mix(in oklab, var(--success) 30%, transparent); }
+.shine-border.is-triage.tone-review > .shine-inner { background: color-mix(in oklab, var(--triage-review) 22%, color-mix(in oklab, var(--card) 78%, transparent)); border-color: color-mix(in oklab, var(--warning, oklch(0.78 0.15 75)) 42%, transparent); }
+.shine-border.is-triage.tone-priority > .shine-inner { background: color-mix(in oklab, var(--destructive) 9%, color-mix(in oklab, var(--card) 78%, transparent)); border-color: color-mix(in oklab, var(--destructive) 32%, transparent); }
+.shine-border.is-triage.tone-priority, .shine-border.is-triage.tone-review, .shine-border.is-triage.tone-routine { background: transparent; box-shadow: none; }
 .shine-border.is-triage .ticket-tag { background: color-mix(in oklab, var(--card) 62%, transparent); }
 .shine-border.is-triage.tone-review .ticket-priority.p-review { color: oklch(0.42 0.1 75); background: color-mix(in oklab, var(--card) 60%, transparent); }
 .shine-border.is-triage.tone-routine .ticket-priority, .shine-border.is-triage.tone-priority .ticket-priority { background: color-mix(in oklab, var(--card) 60%, transparent); }
+
+/* Reminders in the bell */
+.notify-menu { width: 340px; }
+.notify-menu .notify-reminder span { -webkit-line-clamp: 4; }
+.notify-menu .notify-reminder b { display: flex; align-items: center; gap: 6px; color: var(--foreground); }
+.notify-menu .notify-reminder b i { flex: none; width: 7px; height: 7px; border-radius: 999px; background: var(--primary); }
+.notify-menu .notify-reminder.is-missed b i { background: var(--destructive); }
+.notify-menu .notify-reminder.is-due b i { background: var(--warning, oklch(0.78 0.15 75)); }
+.notify-menu .notify-reminder.is-info b i { background: var(--success); }
+.ws-hint { margin: 0 0 14px; padding: 10px 14px; font-size: 13px; color: var(--muted-foreground); border: 1px dashed var(--border); border-radius: 12px; background: color-mix(in oklab, var(--card) 60%, transparent); }
 
 /* Care Plan: topics-only protocol table and vaccination checklist */
 .cp-steps { grid-template-columns: repeat(7, 1fr); }

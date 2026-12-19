@@ -94,6 +94,8 @@ function SvaraLiveInner({ profileId, context, babyName, onTranscript, onEnded, o
             org_id: '01a06c4c-1ad9-769a-9b30-14878bafef8a', workspace_id: '01a06c4c-1ae1-7d6f-a195-f7c92c3f2058', app_id: 'Conversatio-1e149739-300e',
             interaction_type: InteractionType.CALL, input_sample_rate: 16000, output_sample_rate: 16000,
             agent_variables: registeredSvaraVariables(context),
+            // Start in the caregiver's chosen language: the agent is told the language and the greeting already written in it.
+            ...(context['language_name'] ? { initial_language_name: context['language_name'], ...(context['opening_line'] ? { initial_bot_message: context['opening_line'] } : {}) } : {}),
           },
           audioInterface: new BrowserAudioInterface(),
           textCallback: ingest, transcriptCallback: ingest, eventCallback: ingest,

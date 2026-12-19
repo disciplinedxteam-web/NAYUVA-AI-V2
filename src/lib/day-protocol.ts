@@ -1,7 +1,7 @@
 import { DAY_PROTOCOL, NEONATAL_CONDITIONS } from './day-protocol-data';
 import { WHO_BANK, dangerSignQuestions, takeNew, topicBankQuestions, type BankQuestion, type BankSection } from './who-question-bank';
 import { vaccinationQuestions, type Vaccinated } from './vaccination';
-import { languageName } from './svara-languages';
+import { languageName, svaraOpening } from './svara-languages';
 export { DAY_PROTOCOL, NEONATAL_CONDITIONS };
 /** `onlyIfYes` questions are asked only after a "yes" to the question before them. */
 export type ProtocolQuestion = { topic: string; text: string; source: 'protocol' | 'condition' | 'followup' | 'final' | 'danger' | 'vaccination'; key?: string; onlyIfYes?: boolean };
@@ -86,7 +86,8 @@ export function todaysCheckin(plan: CheckinPlan, now = Date.now(), previous: rea
   const topics = [...new Set(questions.filter((x) => x.source === 'protocol' || x.source === 'condition').map((x) => x.topic.toLowerCase()))];
   const list = topics.length > 1 ? `${topics.slice(0, -1).join(', ')} and ${topics.at(-1)}` : topics[0] ?? '';
   const baby = plan.babyName || 'your baby';
-  const opening = 'Namaste, this is Svara calling from Nayuva, the newborn care companion. This is a short call to see how the little one is doing at home, with a few quick questions along the way. Is now a good time?';
+  // The greeting is already written in the caregiver's chosen language, so the first words of the call are never English by default.
+  const opening = svaraOpening(plan.language);
   const agenda = `Okay. Today is day ${day} for ${baby}. Today's care plan contains these topics: ${list || 'how things are going'}. Let's start with the first one.`;
   return { day, theme: entry.theme, questions, opening, agenda, language: languageName(plan.language) };
 }
@@ -98,7 +99,7 @@ export function groupQuestions(questions: readonly ProtocolQuestion[]) {
   return groups;
 }
 /** The caregiver chooses the starting language; Svara may still follow them if they switch. */
-export const languageRule = (name: string) => (name ? `LANGUAGE: Start the call in ${name}. Say the greeting, the agenda and every question in natural, everyday ${name}. If the caregiver switches to another language, switch with them.` : '');
+export const languageRule = (name: string) => (name ? `LANGUAGE: The caregiver chose ${name}. Your very first sentence, the greeting, must already be in ${name}; do not open in English or any other language first. Say the greeting, the agenda and every question in natural, everyday ${name} (translate the agenda and the questions below; keep their meaning). If the caregiver switches to another language, switch with them.` : '');
 
 /** Compact brief for the voice agent: the day, the opening line and the only questions to ask, in order.
  * With `maxChars`, the questions are never cut: conversation style rules are dropped first, least important first. */

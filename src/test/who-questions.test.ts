@@ -35,7 +35,7 @@ describe('WHO-based Svara questions', () => {
     expect(q.filter((x) => x.onlyIfYes).map((x) => x.key)).toEqual(['yellow-onset', 'yellow-still']);
   });
   it('starts the brief in the language the caregiver chose', () => {
-    expect(svaraBrief({ dob: '2026-10-19', language: 'தமிழ்' }, now).startsWith('LANGUAGE: Start the call in Tamil.')).toBe(true);
+    expect(svaraBrief({ dob: '2026-10-19', language: 'தமிழ்' }, now).startsWith('LANGUAGE: The caregiver chose Tamil.')).toBe(true);
     expect(svaraBrief({ dob: '2026-10-19', language: 'Klingon' }, now)).not.toContain('LANGUAGE:');
   });
   it('never cuts the question list when the brief must fit the agent limit', () => {

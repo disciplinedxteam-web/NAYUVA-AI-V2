@@ -8,6 +8,7 @@ import { parseCard } from '@/lib/care-card';
 import { CareTicket } from './care-ticket';
 import { DocumentActions } from './document-actions';
 import type { DocMeta } from './lekha-document';
+import type { Reminder } from '@/lib/reminders';
 
 type Event = { id: string; kind: string; summary: string; created_at: string };
 type Card = { id: string; created_at: string; summary_text: string | null; reviewed: boolean; review_note?: string | null; category: string };
@@ -22,16 +23,28 @@ export function sectionFor(kind: string, role: string) {
 }
 const when = (d: string) => new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-export function NotificationBell({ role, events, onOpen }: { role: string; events: Event[]; onOpen: (section: string) => void }) {
-  const key = `nayuva-seen-${role}`;
-  const [seen, setSeen] = useState('');
-  useEffect(() => { setSeen(localStorage.getItem(key) ?? ''); }, [key]);
-  const items = events.slice(0, 15), unread = items.filter(e => e.created_at > seen).length;
-  function markRead(open: boolean) { if (!open && items[0]) { localStorage.setItem(key, items[0].created_at); setSeen(items[0].created_at); } }
+const TONE_LABEL = { missed: 'Missed', due: 'Due', info: 'Reminder' } as const;
+/** Bell with automatic reminders first (due and missed check-ins, appointments, escalations) and recent updates below.
+ * What has been seen is remembered per profile in this browser, so one person's badge never follows another. */
+export function NotificationBell({ role, profileId, events, reminders = [], onOpen }: { role: string; profileId?: string | undefined; events: Event[]; reminders?: Reminder[]; onOpen: (section: string) => void }) {
+  const key = `nayuva-seen-${role}-${profileId ?? 'default'}`, idsKey = `${key}-reminders`;
+  const [seen, setSeen] = useState(''), [seenIds, setSeenIds] = useState<string[]>([]);
+  useEffect(() => { setSeen(localStorage.getItem(key) ?? ''); try { const v: unknown = JSON.parse(localStorage.getItem(idsKey) ?? '[]'); setSeenIds(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []); } catch { setSeenIds([]); } }, [key, idsKey]);
+  const items = events.slice(0, 15);
+  const fresh = reminders.filter(r => !seenIds.includes(r.id)).length, unread = fresh + items.filter(e => e.created_at > seen).length;
+  function markRead(open: boolean) {
+    if (open) return;
+    if (items[0]) { localStorage.setItem(key, items[0].created_at); setSeen(items[0].created_at); }
+    const ids = reminders.map(r => r.id); localStorage.setItem(idsKey, JSON.stringify(ids)); setSeenIds(ids);
+  }
   return <DropdownMenu onOpenChange={markRead}>
     <DropdownMenuTrigger asChild><button type="button" className="notify-bell" aria-label={`Notifications${unread ? `, ${unread} new` : ''}`}><Bell />{unread > 0 && <span>{unread > 9 ? '9+' : unread}</span>}</button></DropdownMenuTrigger>
     <DropdownMenuContent align="end" sideOffset={8} className="nv-select-menu notify-menu">
-      <p className="pill-menu-note">Notifications</p>
+      {reminders.length > 0 && <><p className="pill-menu-note">Reminders</p>
+        {reminders.map(r => <DropdownMenuItem key={r.id} onSelect={() => onOpen(r.section)} className={`notify-reminder is-${r.tone} ${seenIds.includes(r.id) ? '' : 'is-new'}`}>
+          <div><b><i aria-hidden="true" />{TONE_LABEL[r.tone]} · {r.title}</b><span>{r.text}</span></div>
+        </DropdownMenuItem>)}</>}
+      <p className="pill-menu-note">{reminders.length ? 'Recent updates' : 'Notifications'}</p>
       {items.length ? items.map(e => <DropdownMenuItem key={e.id} onSelect={() => onOpen(sectionFor(e.kind, role))} className={e.created_at > seen ? 'is-new' : ''}>
         <div><b>{e.kind}</b><span>{e.summary}</span><small>{when(e.created_at)}</small></div>
       </DropdownMenuItem>) : <p className="notify-empty">No updates yet.</p>}

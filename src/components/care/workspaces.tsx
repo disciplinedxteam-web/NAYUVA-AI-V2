@@ -92,9 +92,10 @@ export function MilanWorkspace({ data, role, busy, run, onDocument }: { data: Da
       <div className="ws-bar">
         <div className="ws-bar-cluster">
           <SearchToggle label="Filter Milan by baby" value={search} onChange={setSearch}><Toggle value={tab} onChange={setTab} options={tabs} /></SearchToggle>
-          {role === 'care-team' && <Button className="ws-bar-action" onClick={() => setScheduling(true)} disabled={!data.babies.length}><Plus />Schedule Appointment</Button>}
+          {role === 'care-team' && <Button className="ws-bar-action" onClick={() => setScheduling(true)} disabled={!data.babies.length} title={data.babies.length ? undefined : data.staff?.role === 'doctor' ? 'No babies are assigned to you yet' : 'Create a Care Plan first'}><Plus />Schedule Appointment</Button>}
         </div>
       </div>
+      {role === 'care-team' && !data.babies.length && <p className="ws-hint" role="note">{data.staff?.role === 'doctor' ? 'No babies are assigned to you yet, so there is nobody to schedule for. A nurse assigns babies to a doctor in the Care Plan.' : 'There are no babies yet. Create a Care Plan first, then schedule the appointment here.'}</p>}
       {!list.length ? <EmptyState>{tab === 'upcoming' ? 'No upcoming appointments.' : tab === 'requests' ? 'No reschedule requests waiting for review.' : 'No past appointments yet.'}</EmptyState> :
         <div className="ws-grid">{list.map(a => {
           const b = babyOf(a.baby_id); const l = loc(a); const resched = a.reschedule as { date: string; time: string; note?: string } | null;
