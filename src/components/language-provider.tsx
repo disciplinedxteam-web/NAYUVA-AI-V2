@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Languages, ChevronDown, Check } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { cachedTranslation, isLiveLanguage, liveUnavailable, onLiveTranslation, phraseKey, requestTranslation, setLiveLanguage, translatable } from '@/lib/live-translate';
+import { cachedTranslation, isLiveLanguage, localNames, liveUnavailable, onLiveTranslation, phraseKey, requestTranslation, setLiveLanguage, translatable } from '@/lib/live-translate';
 
 export const languages = [
   { code: 'en', name: 'English' }, { code: 'te', name: 'తెలుగు (Telugu)' }, { code: 'hi', name: 'हिन्दी (Hindi)' },
@@ -11,7 +11,7 @@ const LanguageContext = createContext({ language: 'en', setLanguage: (_language:
 export function useLanguage() { return useContext(LanguageContext); }
 
 // Typed words, Sutra's own replies (already in the person's language) and anything marked to stay as written are left alone.
-const SKIP = 'script,style,noscript,iframe,textarea,code,pre,[contenteditable],[data-no-translate],[translate="no"],.notranslate,.sutra-turn,.profile-results,.profile-selected,.profile-pill,.chat-bubble,blockquote';
+const SKIP = 'script,style,noscript,iframe,textarea,code,pre,[contenteditable],[data-no-translate],[translate="no"],.notranslate,.sutra-turn,.profile-results,.profile-selected,.profile-pill,.chat-bubble';
 type Kept = { source: string; translated: string };
 
 /** Translates the interface in place: saved dictionaries first, then live translation for any wording they do not hold. */
@@ -39,7 +39,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       const key = phraseKey(source); if (!key) return source;
       let value = dictionary[key];
       if (value === undefined && live) { value = cachedTranslation(live, key); if (value === undefined && translatable(key)) requestTranslation(key); }
-      return value ? source.replace(source.trim(), () => value) : source;
+      // A product name on its own is never sent anywhere; it is only written in the chosen script.
+      if (value === undefined && live && !translatable(key)) value = key;
+      const shown = value && live ? localNames(live, value) : value;
+      return shown && shown !== key ? source.replace(source.trim(), () => shown) : source;
     }
     let frame = 0;
     function update() {

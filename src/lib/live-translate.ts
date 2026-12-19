@@ -13,6 +13,17 @@ const SCRIPT: Record<LiveLanguage, RegExp> = { te: /[\u0C00-\u0C7F]/, hi: /[\u09
 const INDIC = /[\u0900-\u0D7F]/;
 const WORD = /[A-Za-z]{2,}/;
 
+const LOCAL_NAMES: Record<LiveLanguage, Record<string, string>> = {
+  te: { 'Nayuva AI': 'నయువా AI', Nayuva: 'నయువా', Svara: 'స్వర', Milan: 'మిలన్', Lekha: 'లేఖ', Sutra: 'సూత్ర', Taal: 'తాల్' },
+  hi: { 'Nayuva AI': 'नयुवा AI', Nayuva: 'नयुवा', Svara: 'स्वरा', Milan: 'मिलन', Lekha: 'लेखा', Sutra: 'सूत्र', Taal: 'ताल' },
+};
+/** Product names are never translated, only written in the chosen language's script, so menus hold no English. */
+export function localNames(language: string, text: string) {
+  if (!isLiveLanguage(language)) return text;
+  const names = LOCAL_NAMES[language];
+  return text.replace(new RegExp(BRAND.source, 'g'), name => names[name] ?? name);
+}
+
 /** One phrase, with outer spaces removed and inner runs of spaces collapsed. */
 export const phraseKey = (text: string) => text.trim().replace(/\s+/g, ' ');
 

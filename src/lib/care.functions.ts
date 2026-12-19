@@ -5,6 +5,7 @@ import { planSchema,roleSchema,workflowPriority,permittedCategory,indiaTimestamp
 import { canStartLekhaMode, lekhaEligible } from './lekha-domain';
 import { canAccessBaby, canManageCarePlan, cardAwaiting, sessionRoleFor, staffRoles, summarizeStaff, triagePatch, type StaffRole } from './staff-domain';
 import { careCardSchema, cardText } from './care-card';
+import { SPEECH_LANGUAGES, needsTranslation } from './read-aloud';
 import type { Json } from '@/integrations/supabase/types';
 import { authorized,clinician,audit,auditVisitor,currentSession,deny,forbid,hash,limit,signedIn,tooMany,visitorKey,waitSeconds,workspace,SESSION_COOKIE,SESSION_SECONDS,type Db,type SessionStaff } from './care-session.server';
 import { ensureAccount } from './accounts.server';
@@ -232,6 +233,11 @@ export const transcribeSpeech=createServerFn({method:'POST'}).inputValidator(z.o
 export const speakText=createServerFn({method:'POST'}).inputValidator(z.object({text:z.string().trim().min(1).max(1500),language:z.enum(['en-IN','hi-IN','bn-IN','gu-IN','kn-IN','ml-IN','mr-IN','od-IN','pa-IN','ta-IN','te-IN']).default('en-IN')})).handler(async({data})=>{
  await authorized();const {sarvamSpeak,SarvamError}=await import('./sarvam.server');
  try{return {audio:await sarvamSpeak(data.text.replace(/\[[^\]]*\]/g,''),data.language)};}catch(e){throw new Error(e instanceof SarvamError?e.message:'Audio could not be generated.');}
+});
+// Reads one short piece of a document aloud in the website's language; wording in another language is translated first.
+export const readAloud=createServerFn({method:'POST'}).inputValidator(z.object({text:z.string().trim().min(1).max(600),language:z.enum(SPEECH_LANGUAGES)})).handler(async({data})=>{
+ await authorized();const {sarvamSpeak,sarvamTranslate,SarvamError}=await import('./sarvam.server');
+ try{const text=needsTranslation(data.text,data.language)?await sarvamTranslate(data.text,data.language):data.text;return {audio:await sarvamSpeak(text,data.language)};}catch(e){throw new Error(e instanceof SarvamError?e.message:'The document could not be read aloud.');}
 });
 export const structureLekhaNote=createServerFn({method:'POST'}).inputValidator(z.object({appointmentId:z.string().uuid(),note:z.string().trim().min(1).max(12000),checklist:z.array(z.object({key:z.string().max(40),title:z.string().max(120)})).max(30)})).handler(async({data})=>{
  const {db}=await authorized('care-team');const {data:a}=await db.from('care_appointments').select('*').eq('id',data.appointmentId).single();if(!a)throw new Error('Appointment unavailable');const b=await babyAccess(db,a.baby_id,'care-team');

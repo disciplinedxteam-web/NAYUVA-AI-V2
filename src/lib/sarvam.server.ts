@@ -66,6 +66,17 @@ export async function sarvamTranscribe(audio: Blob, filename: string, language =
   return { transcript: String(json['transcript'] ?? '').trim(), language: String(json['language_code'] ?? language) };
 }
 
+/** Translates wording into the target language; the source language is detected. */
+export async function sarvamTranslate(text: string, target: string) {
+  const json = await call('/translate', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ input: text.slice(0, 900), source_language_code: 'auto', target_language_code: target, model: 'mayura:v1', mode: 'formal', enable_preprocessing: true }),
+  });
+  const out = String(json['translated_text'] ?? '').trim();
+  if (!out) throw new SarvamError('The text could not be translated.', 'empty');
+  return out;
+}
+
 export const TTS_LANGUAGES = ['en-IN', 'hi-IN', 'bn-IN', 'gu-IN', 'kn-IN', 'ml-IN', 'mr-IN', 'od-IN', 'pa-IN', 'ta-IN', 'te-IN'] as const;
 export async function sarvamSpeak(text: string, language: string) {
   const json = await call('/text-to-speech', {

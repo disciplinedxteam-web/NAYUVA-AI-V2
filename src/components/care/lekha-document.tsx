@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, Loader2, PenLine, Search, ShieldCheck, ZoomIn, ZoomOut, Check, Share2, X, RotateCcw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { documentTopics, type CareCard } from '@/lib/care-card';
+import { documentSpeech } from '@/lib/read-aloud';
+import { ReadAloudButton } from './read-aloud';
 
 export type DocMeta = { babyName: string; caregiverName: string; dob?: string | undefined; gestation?: string | undefined; reason: string; when: string; clinician: string; kind?: 'encounter' | 'online' | 'svara' };
 type Meta = DocMeta;
@@ -147,6 +149,7 @@ export function LekhaDocument({ meta, card, approved, busy = false, onEdit, onAp
         </div> : <Button variant="ghost" size="icon" aria-label="Search document" title="Search" onClick={() => setSearchOpen(true)}><Search /></Button>}
       </div>
       <div className="doc-tool-group is-actions">
+        <ReadAloudButton parts={() => documentSpeech(meta, card, approved)} onError={setErr} />
         <Button variant="ghost" size="icon" aria-label="Download PDF" title="Download PDF" disabled={saving} onClick={() => void download()}>{saving ? <Loader2 className="animate-spin" /> : <Download />}</Button>
         <Button variant="ghost" size="icon" aria-label="Share PDF" title="Share PDF" disabled={saving} onClick={() => void share()}><Share2 /></Button>
         {extraActions && <><span className="doc-tool-sep" aria-hidden="true" />{extraActions}</>}

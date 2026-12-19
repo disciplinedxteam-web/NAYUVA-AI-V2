@@ -37,7 +37,7 @@ export function CareTicket({ source, title, subtitle, date, card, fields, stamp,
 
   return (
     <div className={`shine-border ${tone ? `tone-${tone}` : ''} ${tone && source === 'Svara' ? 'is-triage' : ''} ${variant === 'appointment' ? 'is-appointment' : ''}`}>
-      <article className="care-ticket shine-inner" data-no-translate>
+      <article className="care-ticket shine-inner">
         <header className="ticket-head">
           <span className="ticket-source"><HeartPulse aria-hidden="true" />{source} · {source === 'Milan' ? 'Appointment' : source === 'Svara' ? 'Check-in' : 'Consultation'}</span>
           {priority && <span className={`ticket-priority p-${priority.split(' ')[0]?.toLowerCase()}`}>{priority}</span>}
