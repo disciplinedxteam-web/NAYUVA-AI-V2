@@ -1,5 +1,11 @@
 # Roadmap
 
+## Current request: appointment dismissal and emergency calls
+- [x] Remember popup dismissal per caregiver in page memory across section navigation, resetting on reload
+- [x] Configure VJ Hospital’s listed main number as demo Hospital / Care Team / After-hours fallback and ambulance 108
+- [x] Label emergency menu call icons accessibly
+- [x] Browser checked Got it, close icon, Open Milan, section navigation and refresh; all eight emergency phone links checked; 182 tests pass, build OK, review clean
+
 ## Current request: demo data, reminders, Svara language, doctor appointments, softer cards
 - [x] Demo data: 12 babies (oldest day 26 on 19 Dec, 4 per doctor), 147 check-ins with 33 scenarios, 37 appointments with 20 documents, weights for every chart, Taal variety, Sutra chats, staff activity
 - [x] Two test doctors hidden from the doctor login

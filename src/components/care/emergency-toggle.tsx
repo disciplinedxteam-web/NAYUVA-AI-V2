@@ -17,7 +17,7 @@ export function EmergencyToggle({ settings }: { settings: Record<string, string>
   return <div ref={ref} className={`emergency-toggle ${open ? 'is-open' : ''}`}>
     {open && <div className="emergency-tray" role="menu" aria-label="Emergency contacts">
       {CONTACTS.map(([key, label]) => settings[key]
-        ? <a key={key} role="menuitem" className="emergency-chip" href={'tel:' + settings[key].replace(/[^\d+]/g, '')}><Phone />{label}</a>
+        ? <a key={key} role="menuitem" className="emergency-chip" title={settings[key]} aria-label={`Call ${label}`} href={'tel:' + settings[key].replace(/[^\d+]/g, '')}><Phone aria-hidden="true" />{label}</a>
         : <span key={key} className="emergency-chip is-off" aria-disabled="true">{label} · N/A</span>)}
     </div>}
     <button type="button" className="emergency-orb" aria-expanded={open} aria-label={open ? 'Close emergency contacts' : 'Emergency contacts'} onClick={() => setOpen((v) => !v)}>{open ? <X /> : <Siren />}</button>

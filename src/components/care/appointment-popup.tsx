@@ -1,17 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarClock, CalendarDays, MapPin, Stethoscope, Video } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import type { AppointmentNotice } from '@/lib/reminders';
+import { appointmentDismissals } from './appointment-dismissal';
 
-/** Reminder card a family sees on every visit to the dashboard while an appointment is today or tomorrow.
- * Closing it lasts only until the page is opened again, so the appointment cannot be overlooked. */
-export function AppointmentPopup({ baby, doctor, notices, onMilan }: { baby: string; doctor: string; notices: AppointmentNotice[]; onMilan: () => void }) {
-  const [open, setOpen] = useState(true);
+/** Closing lasts throughout page navigation, but a full reload starts a fresh reminder session. */
+export function AppointmentPopup({ profileId, baby, doctor, notices, onMilan }: { profileId: string; baby: string; doctor: string; notices: AppointmentNotice[]; onMilan: () => void }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(!appointmentDismissals.has(profileId)); }, [profileId]);
+  const close = () => { appointmentDismissals.dismiss(profileId); setOpen(false); };
   const first = notices[0];
   if (!first) return null;
   const name = baby.split(' ')[0] ?? baby;
-  return <Dialog open={open} onOpenChange={setOpen}>
+  return <Dialog open={open} onOpenChange={(next) => { if (!next) close(); }}>
     <DialogContent className="appt-popup">
       <DialogHeader>
         <span className="appt-popup-icon" aria-hidden="true"><CalendarClock /></span>
@@ -30,7 +32,7 @@ export function AppointmentPopup({ baby, doctor, notices, onMilan }: { baby: str
           : `Please reach about ten minutes before ${n.time}. Bring ${name}, the discharge papers and the vaccination card.`}
           {n.status === 'Confirmed' ? '' : ' If you cannot come, ask for a new time in Milan.'}</p>
       </article>)}
-      <div className="appt-popup-actions"><Button variant="ghost" onClick={() => setOpen(false)}>Got it</Button><Button onClick={() => { setOpen(false); onMilan(); }}><CalendarDays />Open Milan</Button></div>
+      <div className="appt-popup-actions"><Button variant="ghost" onClick={close}>Got it</Button><Button onClick={() => { close(); onMilan(); }}><CalendarDays />Open Milan</Button></div>
     </DialogContent>
   </Dialog>;
 }
