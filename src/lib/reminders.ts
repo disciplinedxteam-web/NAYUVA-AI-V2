@@ -3,6 +3,7 @@
  * Browser-safe. A missed check-in or visit is an activity fact, never a clinical judgement. */
 import { scheduleHours, type CarePlan } from './care-domain';
 import { scheduledWindow } from './taal-domain';
+import { doctorQueue } from './staff-domain';
 
 export type ReminderTone = 'missed' | 'due' | 'info';
 export type Reminder = { id: string; tone: ReminderTone; title: string; text: string; when: string; section: 'svara' | 'milan' | 'taal' | 'updates' };
@@ -80,12 +81,12 @@ export function staffReminders(input: { babies: readonly ReminderBaby[]; cards: 
     const last = missed.at(-1);
     if (last) out.push({ id: `staff-checkin-${baby.id}-${last.slot}`, tone: 'missed', section: 'taal', when: new Date(last.slot).toISOString(), title: `${missed.length} missed check-in${missed.length === 1 ? '' : 's'} · ${baby.baby_name}`, text: `${baby.caregiver_name} has not completed the check-in${missed.length === 1 ? '' : 's'} due on ${missed.map((s) => dayLabel(s.slot)).join(', ')}.` });
     for (const a of appointments) if (a.baby_id === baby.id) out.push(...appointmentReminders(a, baby, now, 'staff', ''));
-    if (role === 'doctor') for (const c of cards) if (c.baby_id === baby.id && c.awaiting) out.push({ id: `escalation-${c.id}`, tone: c.priority === 'Priority Review' ? 'missed' : 'due', section: 'updates', when: c.created_at, title: `Escalated check-in · ${baby.baby_name}`, text: `A nurse escalated a ${c.priority ?? 'check-in'} check-in from ${dayLabel(Date.parse(c.created_at))}. It is waiting for your review.` });
+    if (role === 'doctor') for (const c of cards) if (c.baby_id === baby.id && c.awaiting) out.push({ id: `escalation-${c.id}`, tone: c.priority === 'Priority Review' ? 'missed' : 'due', section: 'updates', when: c.created_at, title: `Escalated check-in · ${baby.baby_name}`, text: `A nurse escalated a ${doctorQueue(c.priority ?? '')} check-in from ${dayLabel(Date.parse(c.created_at))}. It is waiting for your review.` });
   }
   return sorted(out);
 }
 
-export type Lapse = { id: string; kind: 'checkin' | 'appointment'; when: string; text: string };
+export type Lapse = { id: string; kind: 'checkin' | 'appointment'; when: string; text: string; /** Family-safe wording: mode and time only, never the reason. */ plain: string };
 export type MissedProfile = { babyId: string; babyName: string; caregiverName: string; phone: string; latest: string; lapses: Lapse[] };
 
 /** The families who most recently missed a Svara check-in or a Milan appointment, newest lapse first, with exactly
@@ -94,11 +95,11 @@ export function missedProfiles(input: { babies: readonly ReminderBaby[]; cards: 
   const { babies, cards, appointments, now, limit = 5 } = input, out: MissedProfile[] = [];
   for (const baby of babies) {
     const lapses: Lapse[] = [];
-    for (const s of checkinSlots(baby, cards, now)) if (!s.done && s.slot <= now - MISSED_AFTER) lapses.push({ id: `checkin-${s.slot}`, kind: 'checkin', when: new Date(s.slot).toISOString(), text: `Svara check-in due ${dayLabel(s.slot)} at ${timeLabel(s.slot)}` });
+    for (const s of checkinSlots(baby, cards, now)) if (!s.done && s.slot <= now - MISSED_AFTER) lapses.push({ id: `checkin-${s.slot}`, kind: 'checkin', when: new Date(s.slot).toISOString(), text: `Svara check-in due ${dayLabel(s.slot)} at ${timeLabel(s.slot)}`, plain: `Svara check-in on ${dayLabel(s.slot)}` });
     for (const a of appointments) {
       if (a.baby_id !== baby.id || closed(a.status) || a.status === 'Reschedule requested') continue;
       const end = endOf(a), start = Date.parse(a.starts_at);
-      if (end < now && end >= now - 7 * DAY) lapses.push({ id: `appt-${a.id}`, kind: 'appointment', when: a.starts_at, text: `${mode(a) === 'online' ? 'Online' : 'In-person'} Milan appointment (${a.reason}) on ${dayLabel(start)} at ${timeLabel(start)}` });
+      if (end < now && end >= now - 7 * DAY) lapses.push({ id: `appt-${a.id}`, kind: 'appointment', when: a.starts_at, text: `${mode(a) === 'online' ? 'Online' : 'In-person'} Milan appointment (${a.reason}) on ${dayLabel(start)} at ${timeLabel(start)}`, plain: `${mode(a) === 'online' ? 'online' : 'in-person'} appointment on ${dayLabel(start)} at ${timeLabel(start)}` });
     }
     if (!lapses.length) continue;
     lapses.sort((x, y) => y.when.localeCompare(x.when));
@@ -113,7 +114,7 @@ export function followUpMessage(p: MissedProfile) {
   const baby = p.babyName.split(' ')[0] ?? p.babyName, checkins = p.lapses.filter((l) => l.kind === 'checkin').length, visit = p.lapses.find((l) => l.kind === 'appointment');
   const parts = [`Hello ${p.caregiverName}, this is ${baby}'s care team at Nayuva.`];
   if (checkins) parts.push(`${baby}'s Svara check-in${checkins === 1 ? ' is' : 's are'} still pending. Please open Nayuva and complete today's check-in; it takes about two minutes.`);
-  if (visit) parts.push(`We also missed you at the ${visit.text.replace(/^(Online|In-person) Milan appointment \((.+)\) on /, (_m, kind: string, reason: string) => `${kind.toLowerCase()} ${reason.toLowerCase()} on `)}. Please pick a new time in Milan or call us.`);
+  if (visit) parts.push(`We also missed you at your ${visit.plain}. Please pick a new time in Milan or call us.`);
   return parts.join(' ');
 }
 

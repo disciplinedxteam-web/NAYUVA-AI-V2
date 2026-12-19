@@ -88,7 +88,8 @@ describe('nurse follow-up list and caregiver appointment notice', () => {
     const text = followUpMessage(list[0]!);
     expect(text).toContain('Parent a');
     expect(text).toContain('check-in');
-    expect(text).toContain('weight review');
+    expect(text).toContain('in-person appointment on 19 Dec');
+    expect(text.toLowerCase()).not.toContain('weight review');
   });
   it('does not count a completed or cancelled appointment, or a check-in that is only just due', () => {
     const early = at('2026-12-19T11:00:00+05:30');
