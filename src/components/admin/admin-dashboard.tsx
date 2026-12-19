@@ -174,17 +174,20 @@ function StaffDetails({ name, title, status, phone, joined, entries, metrics }: 
 }
 
 function StaffDirectory({ data }: { data: Data }) {
-  const [search, setSearch] = useState(''), [adding, setAdding] = useState(false), [notice, setNotice] = useState('');
+  const [search, setSearch] = useState(''), [adding, setAdding] = useState(false), [notice, setNotice] = useState(''), [tab, setTab] = useState('all');
   const match = (s: { name: string; title: string }) => `${s.name} ${s.title}`.toLowerCase().includes(search.toLowerCase());
-  const group = (label: string, rows: (Doctor | Nurse)[], note: (s: Doctor | Nurse) => string) => <section className="admin-staff-group"><h2>{label} <span>{rows.length}</span></h2>
+  const group = (label: string, rows: (Doctor | Nurse)[], note: (s: Doctor | Nurse) => string) => <section className="admin-staff-group">{tab === 'all' && <h2>{label} <span>{rows.length}</span></h2>}
     <div className="profile-list">{rows.filter(match).map(s => <div className="profile-item" key={s.id}><span className="patient-initial">{initial(s.name)}</span><div className="flex-1"><h3>{s.name}</h3><p>{s.title}{s.phone ? ` · ${s.phone}` : ''}</p></div><div className="profile-schedule"><span>{s.active ? 'Active' : 'Inactive'} · Joined {fmtDay(s.created_at)}</span><p>{note(s)}</p></div></div>)}
       {!rows.filter(match).length && <p className="care-empty">{rows.length ? 'No matching profiles.' : `No ${label.toLowerCase()} added yet.`}</p>}</div></section>;
   return <>
     <WorkspaceHeading title="Staff" description="Add doctors and nurses and see every existing profile. New profiles appear on the staff login straight away." />
     {notice && <HaloNotification message={notice} onClose={() => setNotice('')} />}
-    <div className="ws-bar"><SearchToggle label="Search staff" placeholder="Search name or designation" value={search} onChange={setSearch}><Button className="ws-bar-action" onClick={() => setAdding(true)}><Plus />Add staff member</Button></SearchToggle></div>
-    {group('Doctors', data.doctors, s => 'assigned' in s ? `${s.assigned} assigned ${s.assigned === 1 ? 'baby' : 'babies'}` : '')}
-    {group('Nurses', data.nurses, s => 'triaged' in s ? `${s.triaged} check-ins triaged` : '')}
+    <div className="ws-bar"><div className="ws-bar-cluster">
+      <SearchToggle label="Search staff" placeholder="Search name or designation" value={search} onChange={setSearch}><GlassToggle label="Staff shown" value={tab} onChange={setTab} options={[{ key: 'all', label: 'All staff', count: data.doctors.length + data.nurses.length }, { key: 'doctors', label: 'Doctors', count: data.doctors.length }, { key: 'nurses', label: 'Nurses', count: data.nurses.length }]} /></SearchToggle>
+      <Button className="ws-bar-action" onClick={() => setAdding(true)}><Plus />Add staff member</Button>
+    </div></div>
+    {tab !== 'nurses' && group('Doctors', data.doctors, s => 'assigned' in s ? `${s.assigned} assigned ${s.assigned === 1 ? 'baby' : 'babies'}` : '')}
+    {tab !== 'doctors' && group('Nurses', data.nurses, s => 'triaged' in s ? `${s.triaged} check-ins triaged` : '')}
     <Dialog open={adding} onOpenChange={setAdding}><DialogContent className="admin-staff-dialog">{adding && <StaffForm onDone={(name, email) => { setAdding(false); setNotice(email ? `${name} was added and can sign in as ${email} with the demo password.` : `${name} was added, but the login could not be created. Please add them again.`); }} />}</DialogContent></Dialog>
   </>;
 }
@@ -209,22 +212,28 @@ function StaffForm({ onDone }: { onDone: (name: string, email: string | null) =>
   </form>;
 }
 
-function AuditTable({ title, entries }: { title: string; entries: Entry[] }) {
-  const [search, setSearch] = useState(''), [shown, setShown] = useState(15);
+function AuditTable({ title, entries, search }: { title: string; entries: Entry[]; search: string }) {
+  const [shown, setShown] = useState(15);
+  useEffect(() => setShown(15), [search]);
   const rows = entries.filter(e => `${e.staff_name} ${e.action} ${e.detail}`.toLowerCase().includes(search.toLowerCase()));
-  return <section className="taal-surface admin-audit"><header className="taal-surface-head"><div><h2>{title}</h2><p>{entries.length} recorded action{entries.length === 1 ? '' : 's'}</p></div><label className="admin-audit-search"><span className="sr-only">Search {title.toLowerCase()}</span><input value={search} onChange={e => { setSearch(e.target.value); setShown(15); }} placeholder="Search name or action" /></label></header>
-    <div className="taal-table-wrap"><table className="taal-table"><thead><tr><th>When</th><th>Staff member</th><th>Action</th><th>Details</th></tr></thead>
-      <tbody>{rows.slice(0, shown).map(e => <tr key={e.id}><td><time dateTime={e.created_at}>{fmt(e.created_at)}</time></td><td><span className="taal-name">{e.staff_name}</span></td><td><span className="admin-action">{e.action}</span></td><td className="taal-reason"><p>{e.detail || '—'}</p></td></tr>)}</tbody></table></div>
+  return <section className="taal-surface admin-audit"><header className="taal-surface-head"><div><h2>{title}</h2><p>{search ? `${rows.length} of ${entries.length} recorded actions` : `${entries.length} recorded action${entries.length === 1 ? '' : 's'}`}</p></div></header>
+    <div className="taal-table-wrap"><table className="taal-table"><thead><tr><th>When</th><th>Staff member</th><th>Role</th><th>Action</th><th>Details</th></tr></thead>
+      <tbody>{rows.slice(0, shown).map(e => <tr key={e.id}><td><time dateTime={e.created_at}>{fmt(e.created_at)}</time></td><td><span className="taal-name">{e.staff_name}</span></td><td>{roleName(e.staff_role)}</td><td><span className="admin-action">{e.action}</span></td><td className="taal-reason"><p>{e.detail || '—'}</p></td></tr>)}</tbody></table></div>
     {!rows.length && <p className="care-empty">{entries.length ? 'No matching actions.' : 'No actions recorded yet.'}</p>}
     {rows.length > shown && <footer className="taal-surface-foot"><Button variant="outline" size="sm" onClick={() => setShown(n => n + 15)}>Show more</Button><span>Showing {shown} of {rows.length}</span></footer>}
   </section>;
 }
 function AuditLogs({ data }: { data: Data }) {
+  const [tab, setTab] = useState('all'), [search, setSearch] = useState('');
+  const doctors = data.audit.filter(e => e.staff_role === 'doctor'), nurses = data.audit.filter(e => e.staff_role === 'nurse');
+  // Sign-in entries for doctors and nurses are in both lists, so "All events" keeps each entry once, newest first.
+  const all = [...new Map([...data.audit, ...data.security].map(e => [e.id, e])).values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const logs: Record<string, { title: string; entries: Entry[] }> = { all: { title: 'All events', entries: all }, doctor: { title: 'Doctor audit log', entries: doctors }, nurse: { title: 'Nurse audit log', entries: nurses }, security: { title: 'Sign-in and access log', entries: data.security } };
+  const log = logs[tab] ?? logs['all']!;
   return <>
     <WorkspaceHeading title="Audit Logs" description="Every action taken by doctors and nurses, plus every sign-in, refused request and paused sign-in. Baby and caregiver details are never recorded here." />
-    <AuditTable title="Doctor audit log" entries={data.audit.filter(e => e.staff_role === 'doctor')} />
-    <AuditTable title="Nurse audit log" entries={data.audit.filter(e => e.staff_role === 'nurse')} />
-    <AuditTable title="Sign-in and access log" entries={data.security} />
+    <div className="ws-bar"><SearchToggle label="Search the audit log" placeholder="Search name or action" value={search} onChange={setSearch}><GlassToggle label="Audit log shown" value={tab} onChange={setTab} options={[{ key: 'all', label: 'All events', count: all.length }, { key: 'doctor', label: 'Doctor log', count: doctors.length }, { key: 'nurse', label: 'Nurse log', count: nurses.length }, { key: 'security', label: 'Sign-in & access', count: data.security.length }]} /></SearchToggle></div>
+    <AuditTable key={tab} title={log.title} entries={log.entries} search={search} />
     <p className="admin-audit-note"><ShieldCheck aria-hidden="true" />Audit entries are written by the system when a staff member acts and cannot be edited.</p>
   </>;
 }

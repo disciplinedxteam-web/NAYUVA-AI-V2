@@ -9,7 +9,7 @@
 - Below 768px the dashboard sidebar becomes a slide-out drawer opened from a menu button and closed on navigation; desktop sidebar rules stay untouched.
 - Deleting a Care Plan is care-team only and removes every baby-linked row child-first in one server action, so no orphaned card, visit, Lekha or Sutra record survives.
 - Sutra may cite only document records (Svara check-in cards and appointment summaries), enforced server-side; a card is one row, so reviewed and unreviewed states never duplicate.
-- Dashboards use the multi-section sidebar layout (Care Team: Home, Care Updates, Milan, Lekha, Sutra, Care Plan, Taal; Caregiver: Home, Svara, Milan, Sutra, Emergency); the chat-first Converse view is retired for this track.
+- Dashboards use the multi-section sidebar layout (Care Team: Home, Care Updates, Milan, Lekha, Sutra, Care Plan, Taal, plus nurse-only Reports; Caregiver: Home, Svara, Milan, Sutra, Emergency); the chat-first Converse view is retired for this track.
 - Sutra books appointments only through the interactive card and `sutraSchedule` (deterministic intent detection adds the card; the model never books), reusing the same appointment insert as manual scheduling.
 
 - "Ask Sutra" hands a record to Sutra through a window event: from History it waits as a draft attachment; from a Svara card in chat (Care Team) it carries a fixed question that Sutra sends once it is idle.
@@ -20,3 +20,4 @@
 - Bell reminders (check-in due/missed, appointment tomorrow/missed, reschedule requests, doctor escalations) are derived in the browser-safe reminders module from data the role already loads, never stored, so they cannot go stale or leak; seen state is per profile in the browser.
 - Svara's starting language reaches the agent three ways (translated opening line, Sarvam initial-language override on web and phone, language rule in the brief) because the published agent only accepts registered variables; a rejected override must never block the call.
 - The nurse follow-up list (families who missed a check-in or visit) and the caregiver appointment pop-up are derived in the reminders module like the bell; the pop-up's dismissal is deliberately not stored, and doctor queues come from `doctorQueue` so a doctor never has a Routine queue.
+- Monthly outcome reports are derived on request from live records by the browser-safe report-domain module (never stored), nurse-only on the server, and hold clinic-wide counts with no baby or caregiver names, so a report cannot go stale or leak a record; follow-up calls are counted from care events written when staff tap Call.

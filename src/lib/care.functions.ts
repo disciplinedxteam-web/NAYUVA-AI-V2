@@ -10,6 +10,7 @@ import { authorized,clinician,audit,auditVisitor,currentSession,deny,forbid,hash
 import { ensureAccount } from './accounts.server';
 import { DECOY_HASH, verifyPassword } from './passwords';
 import { LIMITS, allowedIn, areaLabel, areas, kindLabel, securityActions, signInSchema, type AccountKind } from './security';
+const FOLLOW_UP_CALL='Follow-up call';
 function check(error:{message:string}|null){if(error)throw new Error('Your changes could not be saved. Please try again.');}
 const sessionCookie=()=>({httpOnly:true,sameSite:'lax' as const,secure:process.env['NODE_ENV']==='production',path:'/',maxAge:SESSION_SECONDS});
 /** Email and password sign-in. The session it opens belongs to the profile the account is linked to; the browser never chooses a role or a profile. */
@@ -277,6 +278,23 @@ export const getTaalRoster=createServerFn({method:'GET'}).handler(async()=>{
  const next=appointments.filter(x=>!['Cancelled','Completed'].includes(x.status)&&Date.parse(x.starts_at)>now).sort((x,y)=>x.starts_at.localeCompare(y.starts_at))[0];
  return {id:b.id,baby:b.baby_name,caregiver:b.caregiver_name,mobile:p.mobile??'',language:p.language??'',relationship:p.relationship??'',effectiveAt:effective,...summarizeActivity(events),events,history,
  metrics:{checkinsCompleted:checkins.filter(x=>x.complete).length,checkinsDue:checkins.length,appointmentsCompleted:visits.filter(x=>x.complete).length,appointmentsDue:visits.length,lifetimeCheckins:submitted.length+cards.filter(x=>!x.session_id||!linked.has(x.session_id)).length,lifetimeAppointments:appointments.filter(x=>x.status==='Completed').length,cards:recentCards.length,pendingReview:recentCards.filter(x=>!x.reviewed).length,documented:(n.data??[]).filter(x=>x.baby_id===b.id).length,web:submitted.filter(x=>x.channel==='website_voice').length,phone:submitted.filter(x=>x.channel==='phone').length,lastCheckin:last,latestCard:cards.sort((x,y)=>y.created_at.localeCompare(x.created_at))[0]??null,nextAppointment:next?{when:next.starts_at,reason:next.reason}:null,priority:recentCards.filter(x=>x.priority==='Priority Review').length,review:recentCards.filter(x=>x.priority==='Review Needed').length,routine:recentCards.filter(x=>x.priority==='Routine').length}};})};
+});
+
+/** Monthly outcome reports for nurses: clinic-wide counts only, worked out from the records nurses already manage. */
+export const getOutcomeReports=createServerFn({method:'GET'}).handler(async()=>{
+ const {db,staff}=await clinician('nurse');const now=Date.now();
+ const b=await db.from('care_profiles').select('id,created_at,plan').eq('workspace',workspace);check(b.error);const babies=b.data??[],ids=babies.map(x=>x.id);
+ const [h,s,a,e,f]=await Promise.all([db.from('health_cards').select('baby_id,created_at,scheduled_for,priority,triage_status,reviewed,triaged_at,summary_text').in('baby_id',ids).limit(5000),db.from('checkin_sessions').select('baby_id,scheduled_for,status,channel').in('baby_id',ids).limit(5000),db.from('care_appointments').select('baby_id,starts_at,status,location').in('baby_id',ids).limit(5000),db.from('care_events').select('created_at').in('baby_id',ids).eq('kind',FOLLOW_UP_CALL).limit(5000),db.from('care_facility').select('settings').eq('workspace',workspace).maybeSingle()]);[h,s,a,e,f].forEach(r=>check(r.error));
+ const {buildReport,reportMonths}=await import('./report-domain');
+ const input={now,babies,cards:h.data??[],sessions:s.data??[],appointments:(a.data??[]).map(x=>({baby_id:x.baby_id,starts_at:x.starts_at,status:x.status,mode:String((x.location as Record<string,Json>|null)?.['mode']??'offline')})),calls:e.data??[]};
+ const facility=(f.data?.settings??{}) as Record<string,Json>;
+ return {generatedAt:new Date(now).toISOString(),preparedBy:staff.name,facility:String(facility['facilityName']??'Nayuva'),months:reportMonths(babies,now).map(key=>buildReport(input,key))};
+});
+/** Records that a nurse or doctor phoned a family to follow up, so the call is documented and counted in the monthly report. */
+export const logFollowUpCall=createServerFn({method:'POST'}).inputValidator(z.object({babyId:z.string().uuid()})).handler(async({data})=>{
+ const {db,staff}=await authorized('care-team');await babyAccess(db,data.babyId);
+ check((await db.from('care_events').insert({baby_id:data.babyId,kind:FOLLOW_UP_CALL,summary:`Follow-up call to the caregiver by ${staff?.name??'the care team'}`,caregiver_visible:false})).error);
+ await audit(db,staff,'Made a follow-up call','Phoned a family after a missed check-in or visit');return {ok:true};
 });
 
 async function onlineAccess(id:string){const auth=await authorized();const {data:a,error}=await auth.db.from('care_appointments').select('*').eq('id',id).single();check(error);if(!a)throw new Error('Appointment unavailable.');const baby=await babyAccess(auth.db,a.baby_id,auth.role);const {data:online}=await auth.db.from('online_appointments').select('*').eq('appointment_id',id).single();if(!online)throw new Error('This is not an online appointment.');return {...auth,appointment:a,baby,online};}
