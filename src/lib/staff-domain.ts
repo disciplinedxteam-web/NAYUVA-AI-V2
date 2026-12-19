@@ -66,3 +66,7 @@ export function doctorName(data: { doctors: { id: string; name: string }[]; babi
   const baby = data.babies.find(b => b.id === babyId);
   return data.doctors.find(d => d.id === baby?.assigned_doctor_id)?.name ?? 'Care Team';
 }
+
+/** Doctors work in two queues only. An escalated check-in keeps its Priority; anything else a nurse escalates is for review. */
+export const doctorQueues = ['Priority Review', 'Review Needed'] as const;
+export function doctorQueue(priority: string): (typeof doctorQueues)[number] { return priority === 'Priority Review' ? 'Priority Review' : 'Review Needed'; }

@@ -65,3 +65,43 @@ describe('Svara starts in the chosen language', () => {
     expect(brief).not.toContain(SVARA_OPENING_ENGLISH);
   });
 });
+
+import { missedProfiles, followUpMessage, upcomingNotices } from '@/lib/reminders';
+import { doctorQueue } from '@/lib/staff-domain';
+describe('nurse follow-up list and caregiver appointment notice', () => {
+  const at = (iso: string) => Date.parse(iso);
+  const plan = { frequency: 'Daily', customInterval: 1, checkinTime: '10:00', mobile: '98765 43210' };
+  const fam = (id: string) => ({ id, baby_name: `Baby ${id}`, caregiver_name: `Parent ${id}`, plan, updated_at: '2026-12-01T00:00:00Z' });
+  const now = at('2026-12-19T12:00:00+05:30');
+  const appt = (id: string, baby: string, start: string, status = 'Scheduled') => ({ id, baby_id: baby, starts_at: start, ends_at: null, status, reason: 'Weight review', location: { mode: 'offline', facilityName: 'Demo Hospital' } });
+  it('lists at most five families, newest lapse first, with what each missed and their number', () => {
+    const babies = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(fam);
+    // g completed every check-in; the others missed theirs; a also missed an appointment this morning
+    const cards = ['2026-12-16', '2026-12-17', '2026-12-18'].map((d, i) => ({ id: `g${i}`, baby_id: 'g', created_at: `${d}T10:05:00+05:30`, scheduled_for: `${d}T10:00:00+05:30` }));
+    const list = missedProfiles({ babies, cards, appointments: [appt('x', 'a', '2026-12-19T09:00:00+05:30')], now });
+    expect(list).toHaveLength(5);
+    expect(list.some(p => p.babyId === 'g')).toBe(false);
+    expect(list[0]?.babyId).toBe('a');
+    expect(list[0]?.phone).toBe('9876543210');
+    expect(list[0]?.lapses[0]?.kind).toBe('appointment');
+    expect(list[0]?.lapses.some(l => l.kind === 'checkin')).toBe(true);
+    const text = followUpMessage(list[0]!);
+    expect(text).toContain('Parent a');
+    expect(text).toContain('check-in');
+    expect(text).toContain('weight review');
+  });
+  it('does not count a completed or cancelled appointment, or a check-in that is only just due', () => {
+    const early = at('2026-12-19T11:00:00+05:30');
+    const cards = ['2026-12-16', '2026-12-17', '2026-12-18'].map((d, i) => ({ id: `c${i}`, baby_id: 'a', created_at: `${d}T10:05:00+05:30`, scheduled_for: `${d}T10:00:00+05:30` }));
+    expect(missedProfiles({ babies: [fam('a')], cards, appointments: [appt('x', 'a', '2026-12-18T09:00:00+05:30', 'Completed'), appt('y', 'a', '2026-12-18T09:00:00+05:30', 'Cancelled')], now: early })).toEqual([]);
+  });
+  it('shows a family only appointments that are today or tomorrow and not over', () => {
+    const list = upcomingNotices({ babyId: 'a', now, appointments: [appt('past', 'a', '2026-12-19T09:00:00+05:30'), appt('today', 'a', '2026-12-19T16:00:00+05:30'), appt('tomorrow', 'a', '2026-12-20T10:00:00+05:30'), appt('later', 'a', '2026-12-21T10:00:00+05:30'), appt('other', 'b', '2026-12-19T16:00:00+05:30'), appt('off', 'a', '2026-12-20T11:00:00+05:30', 'Cancelled')] });
+    expect(list.map(n => [n.id, n.label])).toEqual([['today', 'today'], ['tomorrow', 'tomorrow']]);
+  });
+  it('gives doctors two queues: Priority stays Priority, everything else is for review', () => {
+    expect(doctorQueue('Priority Review')).toBe('Priority Review');
+    expect(doctorQueue('Review Needed')).toBe('Review Needed');
+    expect(doctorQueue('Routine')).toBe('Review Needed');
+  });
+});

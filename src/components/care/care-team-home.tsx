@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { doctorQueue } from '@/lib/staff-domain';
 import { useServerFn } from '@tanstack/react-start';
 import { useQuery } from '@tanstack/react-query';
 import { Activity, ArrowRight, CalendarDays, ClipboardList, Clock, FileText, GitBranch, GripVertical, MapPin, MessageCircle, Phone, Users, Video } from 'lucide-react';
@@ -93,7 +94,7 @@ export function CareTeamHome({ data, go, onPriority, onSelectBaby }: { data: Dat
         <dl className="bento-rows mt-auto">{([['Active', 'ok'], ['Overdue', 'warn'], ['Unresponsive', 'err']] as const).map(([s, t]) => <div key={s}><dt><Dot tone={t} />{s}</dt><dd>{count(s)}</dd><span className="bento-bar"><i className={`tone-${t}`} style={{ width: `${ranked.length ? count(s) / ranked.length * 100 : 0}%` }} /></span></div>)}</dl></Shell>;
       case 'triage': return <Shell title={canPlan ? 'Care Updates' : 'Escalated to you'} meta={<span className="bento-live"><Dot tone={m.pending.length ? 'brand' : 'ok'} pulse />{m.pending.length} pending</span>}>
         <Big unit={reviewedPct === null ? '' : '% reviewed'}>{reviewedPct === null ? '—' : reviewedPct}</Big>
-        <div className="bento-chips mt-auto">{([['Priority Review', 'Priority'], ['Review Needed', 'Review'], ['Routine', 'Routine']] as const).map(([p, l]) => <button type="button" key={p} onClick={() => onPriority(p)}>{l} · {m.pending.filter(c => c.priority === p).length}</button>)}</div></Shell>;
+        <div className="bento-chips mt-auto">{([['Priority Review', 'Priority'], ['Review Needed', 'Review'], ['Routine', 'Routine']] as const).filter(([p]) => canPlan || p !== 'Routine').map(([p, l]) => <button type="button" key={p} onClick={() => onPriority(p)}>{l} · {m.pending.filter(c => (canPlan ? c.priority : doctorQueue(c.priority)) === p).length}</button>)}</div></Shell>;
       case 'plans': return <Shell title="Care Plans" meta={<ClipboardList className="size-4" />}>
         <div className="bento-list">{data.babies.slice(0, 3).map(b => { const p = b.plan as unknown as CarePlan; return <div className="bento-item" key={b.id}><div className="bento-item-body"><div className="bento-item-top"><strong>{b.baby_name}</strong><span className="bento-pill">Day {p.dob ? babyDay(p.dob) : '—'}</span></div></div></div>; })}
           {!data.babies.length && <p className="home-empty">No Care Plans yet.</p>}</div>

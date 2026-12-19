@@ -3108,3 +3108,52 @@ a.chat-picker-item { text-decoration:none; color:inherit; }
 .growth-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 10px; align-items: end; padding-top: 12px; border-top: 1px solid var(--border); }
 .growth-error { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--destructive); }
 @media (max-width: 640px) { .growth-compare, .growth-form { grid-template-columns: 1fr; } }
+
+/* Nurse follow-up button: families who missed a check-in or an appointment */
+.missed-toggle { position:relative; display:inline-flex; }
+.missed-orb { position:relative; width:44px; height:44px; border-radius:999px; display:grid; place-items:center; border:1px solid color-mix(in oklab,var(--primary) 30%,var(--border)); cursor:pointer; color:var(--primary); background:color-mix(in oklab,var(--card) 70%,transparent); backdrop-filter:blur(14px); }
+.missed-orb.is-live { border:0; color:var(--primary-foreground); background:linear-gradient(135deg,oklch(0.74 0.16 62),var(--primary-deep)); animation:missed-blink 1.6s ease-in-out infinite; }
+.missed-orb svg { width:19px; height:19px; }
+.missed-orb span { position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; padding:0 5px; border-radius:999px; font-size:10px; font-weight:700; display:grid; place-items:center; background:var(--card-foreground); color:var(--background); }
+.missed-toggle.is-open .missed-orb { animation:search-pop .3s ease both; }
+@keyframes missed-blink { 0%,100% { box-shadow:0 0 0 0 oklch(0.74 0.16 62 / .55); filter:brightness(1); } 50% { box-shadow:0 0 0 10px oklch(0.74 0.16 62 / 0); filter:brightness(1.15); } }
+.missed-panel { position:absolute; right:0; top:54px; width:min(400px,calc(100vw - 28px)); max-height:min(76vh,640px); overflow:auto; padding:16px; border-radius:22px; border:1px solid color-mix(in oklab,var(--primary) 18%,var(--border)); background:color-mix(in oklab,var(--background) 86%,transparent); backdrop-filter:blur(22px); box-shadow:0 24px 60px -24px color-mix(in oklab,var(--primary-deep) 45%,transparent); animation:tray-in .25s ease both; text-align:left; }
+.missed-panel header h2 { font-size:16px; font-weight:700; line-height:1.2; }
+.missed-panel header p { margin-top:3px; font-size:12px; color:var(--muted-foreground); }
+.missed-panel > ul { display:grid; gap:10px; margin:14px 0 12px; }
+.missed-item { padding:12px; border-radius:16px; border:1px solid var(--border); background:var(--card); }
+.missed-who { display:flex; flex-direction:column; gap:1px; }
+.missed-who strong { font-size:14px; }
+.missed-who span { font-size:12px; color:var(--muted-foreground); }
+.missed-lapses { display:grid; gap:5px; margin:9px 0 11px; }
+.missed-lapses li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:7px; align-items:start; font-size:12.5px; line-height:1.35; }
+.missed-lapses svg { width:14px; height:14px; margin-top:2px; color:oklch(0.6 0.16 50); }
+.missed-lapses .is-more { grid-template-columns:1fr; color:var(--muted-foreground); padding-left:21px; }
+.missed-actions { display:flex; flex-wrap:wrap; gap:6px; }
+.missed-cta { display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 12px; border-radius:999px; font-size:12.5px; font-weight:650; white-space:nowrap; color:var(--primary); background:color-mix(in oklab,var(--primary) 9%,transparent); cursor:pointer; }
+.missed-cta svg { width:14px; height:14px; }
+.missed-cta:hover { background:color-mix(in oklab,var(--primary) 17%,transparent); }
+.missed-cta.is-call { color:var(--primary-foreground); background:var(--primary); }
+.missed-cta.is-call:hover { background:var(--primary-deep); }
+.missed-cta.is-wa { color:oklch(0.42 0.11 155); background:color-mix(in oklab,var(--success) 16%,transparent); }
+.missed-cta.is-wa:hover { background:color-mix(in oklab,var(--success) 26%,transparent); }
+.missed-cta.is-off { color:var(--muted-foreground); background:transparent; padding-left:0; cursor:default; font-weight:500; }
+.missed-empty { margin:16px 0; font-size:13px; color:var(--muted-foreground); }
+.missed-all { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; height:38px; border-radius:999px; font-size:13px; font-weight:650; color:var(--primary); border:1px solid color-mix(in oklab,var(--primary) 28%,var(--border)); cursor:pointer; }
+.missed-all:hover { background:color-mix(in oklab,var(--primary) 8%,transparent); }
+.missed-all svg { width:15px; height:15px; }
+
+/* Caregiver appointment reminder card */
+.appt-popup { max-width:440px; border-radius:26px; padding:24px; background:color-mix(in oklab,var(--background) 90%,transparent); backdrop-filter:blur(22px); border:1px solid color-mix(in oklab,var(--primary) 22%,var(--border)); }
+.appt-popup-icon { display:grid; place-items:center; width:46px; height:46px; margin-bottom:6px; border-radius:16px; color:var(--primary-foreground); background:linear-gradient(135deg,var(--primary),var(--primary-deep)); }
+.appt-popup-icon svg { width:22px; height:22px; }
+.appt-popup-card { padding:14px; border-radius:18px; border:1px solid var(--border); background:var(--card); }
+.appt-popup-when { font-size:15px; margin-bottom:10px; }
+.appt-popup-when b { color:var(--primary); }
+.appt-popup-card dl { display:grid; gap:8px; font-size:13px; }
+.appt-popup-card dl > div { display:grid; grid-template-columns:86px minmax(0,1fr); gap:8px; }
+.appt-popup-card dt { display:inline-flex; align-items:center; gap:6px; color:var(--muted-foreground); }
+.appt-popup-card dt svg { width:14px; height:14px; }
+.appt-popup-todo { margin-top:12px; padding-top:12px; border-top:1px dashed var(--border); font-size:13px; line-height:1.5; }
+.appt-popup-actions { display:flex; justify-content:flex-end; gap:8px; }
+@media (prefers-reduced-motion: reduce) { .missed-orb, .missed-panel { animation:none !important; } }
