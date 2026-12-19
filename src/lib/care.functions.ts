@@ -280,15 +280,24 @@ export const getTaalRoster=createServerFn({method:'GET'}).handler(async()=>{
  metrics:{checkinsCompleted:checkins.filter(x=>x.complete).length,checkinsDue:checkins.length,appointmentsCompleted:visits.filter(x=>x.complete).length,appointmentsDue:visits.length,lifetimeCheckins:submitted.length+cards.filter(x=>!x.session_id||!linked.has(x.session_id)).length,lifetimeAppointments:appointments.filter(x=>x.status==='Completed').length,cards:recentCards.length,pendingReview:recentCards.filter(x=>!x.reviewed).length,documented:(n.data??[]).filter(x=>x.baby_id===b.id).length,web:submitted.filter(x=>x.channel==='website_voice').length,phone:submitted.filter(x=>x.channel==='phone').length,lastCheckin:last,latestCard:cards.sort((x,y)=>y.created_at.localeCompare(x.created_at))[0]??null,nextAppointment:next?{when:next.starts_at,reason:next.reason}:null,priority:recentCards.filter(x=>x.priority==='Priority Review').length,review:recentCards.filter(x=>x.priority==='Review Needed').length,routine:recentCards.filter(x=>x.priority==='Routine').length}};})};
 });
 
+/** Reads every row of a query in pages, because one request returns at most a fixed number of rows. */
+async function allRows<T>(page:(from:number,to:number)=>PromiseLike<{data:T[]|null;error:{message:string}|null}>){const size=1000,rows:T[]=[];for(let from=0;;from+=size){const r=await page(from,from+size-1);check(r.error);rows.push(...(r.data??[]));if((r.data??[]).length<size)return rows;}}
 /** Monthly outcome reports for nurses: clinic-wide counts only, worked out from the records nurses already manage. */
 export const getOutcomeReports=createServerFn({method:'GET'}).handler(async()=>{
  const {db,staff}=await clinician('nurse');const now=Date.now();
  const b=await db.from('care_profiles').select('id,created_at,plan').eq('workspace',workspace);check(b.error);const babies=b.data??[],ids=babies.map(x=>x.id);
- const [h,s,a,e,f]=await Promise.all([db.from('health_cards').select('baby_id,created_at,scheduled_for,priority,triage_status,reviewed,triaged_at,summary_text').in('baby_id',ids).limit(5000),db.from('checkin_sessions').select('baby_id,scheduled_for,status,channel').in('baby_id',ids).limit(5000),db.from('care_appointments').select('baby_id,starts_at,status,location').in('baby_id',ids).limit(5000),db.from('care_events').select('created_at').in('baby_id',ids).eq('kind',FOLLOW_UP_CALL).limit(5000),db.from('care_facility').select('settings').eq('workspace',workspace).maybeSingle()]);[h,s,a,e,f].forEach(r=>check(r.error));
- const {buildReport,reportMonths}=await import('./report-domain');
- const input={now,babies,cards:h.data??[],sessions:s.data??[],appointments:(a.data??[]).map(x=>({baby_id:x.baby_id,starts_at:x.starts_at,status:x.status,mode:String((x.location as Record<string,Json>|null)?.['mode']??'offline')})),calls:e.data??[]};
+ const {buildReport,reportMonths,monthBounds}=await import('./report-domain');
+ // Only the months the report covers are read, a page at a time, so the database's row cap can never quietly shorten a count.
+ const months=reportMonths(babies,now),since=new Date(monthBounds(months.at(-1)??months[0]!).start).toISOString();
+ const [cards,sessions,visits,calls,f]=await Promise.all([
+  allRows((from,to)=>db.from('health_cards').select('baby_id,created_at,scheduled_for,priority,triage_status,reviewed,triaged_at,summary_text').in('baby_id',ids).gte('created_at',since).order('id').range(from,to)),
+  allRows((from,to)=>db.from('checkin_sessions').select('baby_id,scheduled_for,status,channel').in('baby_id',ids).gte('scheduled_for',since).order('id').range(from,to)),
+  allRows((from,to)=>db.from('care_appointments').select('baby_id,starts_at,status,location').in('baby_id',ids).gte('starts_at',since).order('id').range(from,to)),
+  allRows((from,to)=>db.from('care_events').select('created_at').in('baby_id',ids).eq('kind',FOLLOW_UP_CALL).gte('created_at',since).order('id').range(from,to)),
+  db.from('care_facility').select('settings').eq('workspace',workspace).maybeSingle()]);check(f.error);
+ const input={now,babies,cards,sessions,appointments:visits.map(x=>({baby_id:x.baby_id,starts_at:x.starts_at,status:x.status,mode:String((x.location as Record<string,Json>|null)?.['mode']??'offline')})),calls};
  const facility=(f.data?.settings??{}) as Record<string,Json>;
- return {generatedAt:new Date(now).toISOString(),preparedBy:staff.name,facility:String(facility['facilityName']??'Nayuva'),months:reportMonths(babies,now).map(key=>buildReport(input,key))};
+ return {generatedAt:new Date(now).toISOString(),preparedBy:staff.name,facility:String(facility['facilityName']??'Nayuva'),months:months.map(key=>buildReport(input,key))};
 });
 /** Records that a nurse or doctor phoned a family to follow up, so the call is documented and counted in the monthly report. */
 export const logFollowUpCall=createServerFn({method:'POST'}).inputValidator(z.object({babyId:z.string().uuid()})).handler(async({data})=>{
