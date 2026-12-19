@@ -81,7 +81,9 @@ export function onLiveTranslation(fn: () => void) { listeners.add(fn); return ()
 
 /** Forgets every saved translation, so wording from one person's records never stays on a shared device after they leave. */
 export function clearLiveTranslations() {
-  window.clearTimeout(saveTimer); saved.clear(); failed.clear();
+  window.clearTimeout(saveTimer); window.clearTimeout(flushTimer); window.clearTimeout(collectTimer); saved.clear(); failed.clear();
+  // Wording still being translated belongs to the person who is leaving, so it is dropped rather than saved later.
+  pending.forEach(p => p.el?.remove()); pending.clear();
   try { for (const language of LIVE_LANGUAGES) localStorage.removeItem(STORE + language); } catch { /* storage blocked: nothing was saved */ }
 }
 

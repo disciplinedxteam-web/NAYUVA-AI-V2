@@ -236,7 +236,7 @@ export const speakText=createServerFn({method:'POST'}).inputValidator(z.object({
 });
 // Reads one short piece of a document aloud in the website's language; wording in another language is translated first.
 export const readAloud=createServerFn({method:'POST'}).inputValidator(z.object({text:z.string().trim().min(1).max(600),language:z.enum(SPEECH_LANGUAGES)})).handler(async({data})=>{
- await authorized();const {sarvamSpeak,sarvamTranslate,SarvamError}=await import('./sarvam.server');
+ const session=await authorized();await limit(`speech:${session.tokenHash.slice(0,32)}`,LIMITS.speech,'read-aloud requests');const {sarvamSpeak,sarvamTranslate,SarvamError}=await import('./sarvam.server');
  try{const text=needsTranslation(data.text,data.language)?await sarvamTranslate(data.text,data.language):data.text;return {audio:await sarvamSpeak(text,data.language)};}catch(e){throw new Error(e instanceof SarvamError?e.message:'The document could not be read aloud.');}
 });
 export const structureLekhaNote=createServerFn({method:'POST'}).inputValidator(z.object({appointmentId:z.string().uuid(),note:z.string().trim().min(1).max(12000),checklist:z.array(z.object({key:z.string().max(40),title:z.string().max(120)})).max(30)})).handler(async({data})=>{

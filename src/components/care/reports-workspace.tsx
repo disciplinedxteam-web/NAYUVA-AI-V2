@@ -176,7 +176,7 @@ export function ReportsWorkspace() {
   const [month, setMonth] = useState(''), [viewing, setViewing] = useState(''), [history, setHistory] = useState(false), [making, setMaking] = useState(false);
   const months = q.data?.months ?? [], index = Math.max(0, months.findIndex(m => m.key === month)), r = months[index], prev = months[index + 1], doc = months.find(m => m.key === viewing);
   // Generating reads the live records again, so the document always holds the latest counts for the chosen month.
-  async function generate(key: string) { setMaking(true); try { await q.refetch(); setViewing(key); } finally { setMaking(false); } }
+  async function generate(key: string) { setMaking(true); try { const res = await q.refetch(); if (!res.isError) setViewing(key); } finally { setMaking(false); } }
   return <>
     <WorkspaceHeading title="Reports" description="Pick a month to see how check-ins and escalations went across the hospital." />
     {q.isError ? <div className="care-empty" role="alert"><p>{errorText(q.error, 'The report could not be prepared.')}</p><Button variant="outline" onClick={() => void q.refetch()}>Try again</Button></div>
