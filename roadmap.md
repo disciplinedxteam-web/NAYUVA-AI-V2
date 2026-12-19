@@ -1,13 +1,16 @@
 # Roadmap
 
 ## Current request: demo data, reminders, Svara language, doctor appointments, softer cards
-- [ ] Demo data: 12 babies (none above day 30, 3–4 per doctor), 30+ check-in scenarios, appointments with documents, weights for every chart, Taal variety, Sutra chats, staff activity
-- [ ] Hide the two test doctors (Dr. Neha Kapoor, Dr. dr, raksha) from the doctor login
-- [ ] Reminders in the bell: caregivers (check-in due / missed, appointment tomorrow / missed), nurses and doctors (missed check-ins and appointments, escalations)
-- [ ] Svara greets in the chosen language from the first sentence
-- [ ] Doctors can schedule appointments in Milan
-- [ ] Softer, slightly glassy green / yellow / red cards
-- [ ] Tests and on-screen checks
+- [x] Demo data: 12 babies (oldest day 26 on 19 Dec, 4 per doctor), 147 check-ins with 33 scenarios, 37 appointments with 20 documents, weights for every chart, Taal variety, Sutra chats, staff activity
+- [x] Two test doctors hidden from the doctor login
+- [x] Reminders in the bell for caregivers, nurses and doctors, plus a once-per-sign-in reminder message
+- [x] Svara starts in the chosen language (web session checked: Sarvam accepted Hindi and the Hindi greeting)
+- [x] Doctors can schedule in Milan (checked as Dr. Kavya Krishnan; a doctor with no babies now sees why the button is off)
+- [x] Softer, slightly glassy green / yellow / red cards
+- [x] Tests (159 pass), code review (1 low finding fixed), on-screen checks
+- [ ] Hear a real Svara call start in a non-English language on web and on the phone — needs a person on the call
+- [ ] Native-speaker check of the translated opening greeting in the ten Indian languages
+- [ ] Demo babies age one day every day: the oldest passes day 30 on 24 Dec; birth dates need moving forward before a later demo
 
 ## Waiting on real-world checks
 - [ ] A real Svara conversation end to end (questions, category, chosen language) — needs a live call and the Sarvam agent published

@@ -17,3 +17,5 @@
 
 
 - Reset care-data and thread caches before displaying a newly opened demo session, preventing the previous caregiver’s cached settings from flashing.
+- Bell reminders (check-in due/missed, appointment tomorrow/missed, reschedule requests, doctor escalations) are derived in the browser-safe reminders module from data the role already loads, never stored, so they cannot go stale or leak; seen state is per profile in the browser.
+- Svara's starting language reaches the agent three ways (translated opening line, Sarvam initial-language override on web and phone, language rule in the brief) because the published agent only accepts registered variables; a rejected override must never block the call.
