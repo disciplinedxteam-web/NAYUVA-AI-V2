@@ -102,6 +102,15 @@ export function dangerSignQuestions(day: number): BankQuestion[] {
   return pick('feeding-well', 'convulsions', 'fast-breathing', 'chest-indrawing', 'moves-independently', 'hot-cold', 'temp-reading', ...(day <= 1 ? ['yellow'] : []), 'yellow-palms');
 }
 
+/** The short daily check-in asks about every universal danger sign in one question, then asks which one only after a yes. */
+export function dangerScreen(day: number): BankQuestion[] {
+  const signs = ['had fits', 'been breathing very fast or with the chest pulling in', 'stopped feeding well', 'moved only when touched', 'felt very hot or cold', ...(day <= 1 ? ['had yellow skin or eyes'] : []), 'had yellow palms or soles'];
+  return [
+    q('danger-screen', `A quick safety check. Has your baby ${signs.slice(0, -1).join(', ')}, or ${signs.at(-1)}?`),
+    q('danger-detail', 'Which of these did you notice, and when did it start?', 'danger-screen'),
+  ];
+}
+
 /** Which bank questions belong to a Care Plan day topic. Order matters only within a topic. */
 const TOPIC_MAP: { match: RegExp; keys: string[] }[] = [
   { match: /feed/i, keys: ['feed-count', 'feeding-difficulty', 'stopped-feeding'] },

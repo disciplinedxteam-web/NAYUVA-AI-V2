@@ -29,3 +29,12 @@
 - [ ] A real Svara conversation end to end (questions, category, chosen language) — needs a live call and the Sarvam agent published
 - [ ] A full online visit between two people — needs two devices
 - [ ] Neonatal clinician sign-off on question wording and triage thresholds; check weight reference values against the official WHO tables
+
+## Current request: judges' performance, tests and setup requirements
+- [x] Every check-in shortened to at most 5 questions (Rajeev's choice)
+- [x] Tests: 253 pass; coverage 82.6% statements, 69.1% branches; `npm run test:coverage` fails below 60%
+- [x] End-to-end test of the main flow (`npm run test:e2e`)
+- [x] `./start.sh` (tried here), `Dockerfile`, `docker-compose.yml`, `.env.example`, README
+- [ ] `docker compose up --build` has not been run: Docker is not available in the build workspace, so try it once on a laptop
+- [ ] Time a real Svara call with the shorter question list: the under-2-minutes result needs a live call
+- [ ] Neonatal clinician sign-off on the combined safety-check question wording

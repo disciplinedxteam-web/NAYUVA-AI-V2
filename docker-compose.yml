@@ -1,0 +1,16 @@
+# docker compose up --build        -> the app on http://localhost:8080
+# docker compose run --rm tests    -> every test with the coverage report
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+      # Your own keys; see .env.example. The app still starts without this file.
+      - path: .env.local
+        required: false
+  tests:
+    build: .
+    profiles: ["test"]
+    command: ["npm", "run", "test:coverage"]

@@ -1,5 +1,5 @@
 import { DAY_PROTOCOL, NEONATAL_CONDITIONS } from './day-protocol-data';
-import { WHO_BANK, dangerSignQuestions, takeNew, topicBankQuestions, type BankQuestion, type BankSection } from './who-question-bank';
+import { WHO_BANK, dangerScreen, dangerSignQuestions, takeNew, topicBankQuestions, type BankQuestion, type BankSection } from './who-question-bank';
 import { vaccinationQuestions, type Vaccinated } from './vaccination';
 import { languageName, svaraOpening } from './svara-languages';
 export { DAY_PROTOCOL, NEONATAL_CONDITIONS };
@@ -63,32 +63,40 @@ export function babyDay(dob: string, now = Date.now()) {
 }
 
 type CheckinPlan = { dob?: string; babyName?: string; neonatalConditions?: readonly string[]; conditions?: readonly string[]; vaccinations?: readonly string[]; language?: string };
-/** Today's questions, in order: follow-ups, vaccination, the day's Care Plan topics (WHO-based questions),
- * condition questions, the remaining universal danger signs, then the final concern. An overlapping question is asked once. */
+/** The most questions one check-in asks before any "(if yes)" follow-up, so the conversation stays under two minutes. */
+export const CHECKIN_QUESTION_LIMIT = 5;
+/** Today's short check-in, in order: one follow-up, vaccination, the lead question of the day's Care Plan topics, one
+ * condition question, one safety check covering every danger sign, then the final concern. Vaccination, the safety check
+ * and the final concern are always asked; the rest fill what is left of the limit, most important first. */
 export function todaysCheckin(plan: CheckinPlan, now = Date.now(), previous: readonly PreviousTopic[] = [], vaccinated: Vaccinated = {}) {
   const day = babyDay(plan.dob ?? '', now);
   const entry = DAY_PROTOCOL[day - 1] ?? DAY_PROTOCOL[0];
   const asked = new Set<string>();
   const bank = (topic: string, source: 'protocol' | 'danger', list: BankQuestion[]): ProtocolQuestion[] => takeNew(list, asked).map((x) => ({ topic, text: x.text, source, key: x.key, ...(x.ifYes ? { onlyIfYes: true } : {}) }));
-  const dayQuestions = entry.questions.flatMap((d) => {
+  // One lead question per day topic: the first bank question, or the protocol's own wording where the bank has none.
+  const dayTopics = entry.questions.map((d): ProtocolQuestion[] => {
     const m = topicBankQuestions(d.topic);
-    return [...(m.keepOriginal ? [{ topic: d.topic, text: d.text, source: 'protocol' as const }] : []), ...bank(d.topic, 'protocol', m.questions)];
-  });
-  // Conditions are taken before the danger signs so a condition keeps its own follow-up questions together.
-  const conditions = conditionSections([...(plan.neonatalConditions ?? []), ...(Array.isArray(plan.conditions) ? plan.conditions : [])]).flatMap(({ section, names }) => asCondition(section, names, takeNew(section.questions, asked)));
-  const danger = bank(DANGER_TOPIC, 'danger', dangerSignQuestions(day));
-  const questions: ProtocolQuestion[] = [
-    ...followUpQuestions(previous),
-    ...vaccinationQuestions(plan.vaccinations, day, vaccinated).map((text) => ({ topic: VACCINATION_TOPIC, text, source: 'vaccination' as const })),
-    ...dayQuestions, ...conditions, ...danger,
-    { topic: 'Caregiver concerns', text: FINAL_QUESTION, source: 'final' },
-  ];
+    const lead = bank(d.topic, 'protocol', m.questions.slice(0, 1));
+    return lead.length ? lead : [{ topic: d.topic, text: d.text, source: 'protocol' }];
+    // A weight is the one answer the growth chart cannot get any other way, so its topic is never the one left out.
+  }).sort((a, b) => Number(b[0]?.key === 'weight') - Number(a[0]?.key === 'weight'));
+  // One condition is asked about each day, taking turns, so every noted condition is covered across the week.
+  const sections = conditionSections([...(plan.neonatalConditions ?? []), ...(Array.isArray(plan.conditions) ? plan.conditions : [])]);
+  const turn = sections.length ? sections.slice(day % sections.length).concat(sections.slice(0, day % sections.length)) : [];
+  const condition = turn.map(({ section, names }) => asCondition(section, names, takeNew(section.questions.filter((x) => !x.ifYes && !asked.has(x.key)).slice(0, 1), asked))).find((list) => list.length) ?? [];
+  const vaccination: ProtocolQuestion[] = vaccinationQuestions(plan.vaccinations, day, vaccinated).map((text) => ({ topic: VACCINATION_TOPIC, text, source: 'vaccination' }));
+  const final: ProtocolQuestion = { topic: 'Caregiver concerns', text: FINAL_QUESTION, source: 'final' };
+  let room = CHECKIN_QUESTION_LIMIT - vaccination.length - 2;
+  const fit = (list: ProtocolQuestion[]) => { if (!list.length || room <= 0) return []; room--; return list; };
+  // Most important first: a concern from last time, the day's first topic, the condition, then the remaining topics.
+  const followUp = fit(followUpQuestions(previous, 1)), first = fit(dayTopics[0] ?? []), noted = fit(condition), rest = dayTopics.slice(1).map(fit);
+  const questions: ProtocolQuestion[] = [...followUp, ...vaccination, ...first, ...rest.flat(), ...noted, ...bank(DANGER_TOPIC, 'danger', dangerScreen(day)), final];
   const topics = [...new Set(questions.filter((x) => x.source === 'protocol' || x.source === 'condition').map((x) => x.topic.toLowerCase()))];
   const list = topics.length > 1 ? `${topics.slice(0, -1).join(', ')} and ${topics.at(-1)}` : topics[0] ?? '';
   const baby = plan.babyName || 'your baby';
   // The greeting is already written in the caregiver's chosen language, so the first words of the call are never English by default.
   const opening = svaraOpening(plan.language);
-  const agenda = `Okay. Today is day ${day} for ${baby}. Today's care plan contains these topics: ${list || 'how things are going'}. Let's start with the first one.`;
+  const agenda = `Okay. Today is day ${day} for ${baby}. Today's care plan contains these topics: ${list || 'how things are going'}. Let's start.`;
   return { day, theme: entry.theme, questions, opening, agenda, language: languageName(plan.language) };
 }
 

@@ -26,3 +26,5 @@
 - Read aloud is one shared button (`ReadAloudButton`) in document toolbars: the browser-safe read-aloud module builds the sentences (key result and concerns first), and the server translates each short piece into the website's language before Sarvam speaks it, so no key or voice logic lives in a component.
 - The Reports screen is one page (month picker, Generate report, four numbers, four charts); the detailed breakdowns live only in the A4 report, whose charts use fixed inks because the PDF is drawn from a picture of the page.
 - The caregiver guide's seen state lives only in memory (`onboarding` module, reset on sign-in), never in browser storage, so a reload always shows it again.
+- Server logic is tested through `src/test/helpers/care-harness` (real handlers and validators; in-memory database, cookies and Sarvam), and `npm run test:coverage` enforces 60% over `src/lib` and `src/routes/api`, so a new server function needs a harness test.
+- The daily check-in's question limit is one constant in the day-protocol module that both voice channels and the agent's question tool read, so the length cannot drift between them.

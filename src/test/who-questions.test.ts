@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { todaysCheckin, svaraBrief, conditionQuestions } from '@/lib/day-protocol';
-import { WHO_BANK } from '@/lib/who-question-bank';
+import { todaysCheckin, svaraBrief, conditionQuestions, CHECKIN_QUESTION_LIMIT } from '@/lib/day-protocol';
+import { WHO_BANK, dangerScreen } from '@/lib/who-question-bank';
 import { vaccinationQuestions } from '@/lib/vaccination';
 
 const at = (iso: string) => new Date(iso).getTime();
@@ -11,15 +11,39 @@ describe('WHO-based Svara questions', () => {
     expect(WHO_BANK).toHaveLength(12);
     expect(WHO_BANK.map((s) => s.questions.length)).toEqual([6, 6, 5, 6, 4, 4, 4, 5, 2, 1, 6, 7]);
   });
-  it('asks several bank questions for a Care Plan day topic instead of one', () => {
+  it('asks one lead bank question for each Care Plan day topic', () => {
     const feeding = todaysCheckin({ dob: '2026-10-19' }, now).questions.filter((q) => q.topic === 'Feeding');
-    expect(feeding.map((q) => q.text)).toEqual(['How many times has your baby fed during the last 24 hours?', 'Is your baby having difficulty feeding?', 'Has your baby stopped feeding completely?']);
+    expect(feeding.map((q) => q.text)).toEqual(['How many times has your baby fed during the last 24 hours?']);
   });
-  it('screens the universal danger signs in every check-in', () => {
+  it('screens every universal danger sign in one safety question in every check-in, and asks which one only after a yes', () => {
     for (const dob of ['2026-10-19', '2026-10-05', '2026-09-08']) {
-      const keys = todaysCheckin({ dob }, now).questions.map((q) => q.key);
-      for (const k of ['feeding-well', 'convulsions', 'fast-breathing', 'chest-indrawing', 'moves-independently', 'hot-cold', 'temp-reading', 'yellow-palms']) expect(keys, `${dob} ${k}`).toContain(k);
+      const danger = todaysCheckin({ dob, neonatalConditions: ['Neonatal Sepsis', 'Neonatal Jaundice'] }, now, [{ title: 'Cord', finding: 'Redness', status: 'Concern' }]).questions.filter((q) => q.source === 'danger');
+      expect(danger.map((q) => [q.key, !!q.onlyIfYes]), dob).toEqual([['danger-screen', false], ['danger-detail', true]]);
+      for (const sign of ['had fits', 'breathing very fast', 'chest pulling in', 'stopped feeding well', 'moved only when touched', 'very hot or cold', 'yellow palms or soles']) expect(danger[0]?.text, `${dob} ${sign}`).toContain(sign);
     }
+    // Yellow skin or eyes is a danger sign in the first 24 hours only.
+    expect(dangerScreen(1)[0]?.text).toContain('yellow skin or eyes');
+    expect(dangerScreen(2)[0]?.text).not.toContain('yellow skin or eyes');
+  });
+  it('keeps every check-in to five questions or fewer, whatever the day, conditions or last concern', () => {
+    const conditions = ['Neonatal Jaundice', 'Neonatal Sepsis', 'Respiratory Distress Syndrome', 'Neonatal Seizures', 'Umbilical Cord Infection (Omphalitis)'];
+    const previous = [{ title: 'Cord', finding: 'Redness', status: 'Concern' }, { title: 'Feeding', finding: 'Fewer feeds', status: 'Concern' }];
+    for (let day = 1; day <= 42; day++) {
+      const dob = new Date(now - (day - 1) * 86400000).toISOString().slice(0, 10);
+      for (const plan of [{ dob }, { dob, neonatalConditions: conditions }]) for (const before of [[], previous]) {
+        const t = todaysCheckin(plan, now, before);
+        // Day 42 can carry two mandatory vaccination questions, which are never dropped.
+        const due = t.questions.filter((q) => q.source === 'vaccination').length;
+        expect(t.questions.filter((q) => !q.onlyIfYes).length, `day ${day}`).toBeLessThanOrEqual(Math.max(CHECKIN_QUESTION_LIMIT, due + 2));
+        expect(t.questions.at(-1)?.source).toBe('final');
+        expect(t.questions.some((q) => q.key === 'danger-screen')).toBe(true);
+      }
+    }
+  });
+  it('takes the noted conditions in turn, so each one is asked about across the days', () => {
+    const topics = new Set<string>();
+    for (let day = 2; day <= 7; day++) { const dob = new Date(now - (day - 1) * 86400000).toISOString().slice(0, 10); for (const q of todaysCheckin({ dob, neonatalConditions: ['Neonatal Jaundice', 'Respiratory Distress Syndrome', 'Umbilical Cord Infection (Omphalitis)'] }, now, [], { birth: true }).questions) if (q.source === 'condition') topics.add(q.topic); }
+    for (const topic of ['Breathing', 'Skin and eye colour', 'Umbilical cord']) expect([...topics]).toContain(topic);
   });
   it('never asks an overlapping question twice in one check-in', () => {
     const keys = todaysCheckin({ dob: '2026-10-10', neonatalConditions: ['Neonatal Jaundice', 'Neonatal Sepsis', 'Respiratory Distress Syndrome', 'Congenital Hypothyroidism'] }, now).questions.map((q) => q.key).filter(Boolean);
@@ -45,12 +69,14 @@ describe('WHO-based Svara questions', () => {
     expect(brief).toContain('[Caregiver concerns]');
     expect(brief).toContain('Never diagnose');
   });
-  it('keeps the danger signs and the final question even with many conditions', () => {
-    for (const conditions of [['Neonatal Jaundice', 'Neonatal Sepsis', 'Respiratory Distress Syndrome', 'Apnea of Prematurity'], ['Neonatal Jaundice', 'Neonatal Sepsis', 'Respiratory Distress Syndrome', 'Neonatal Seizures', 'Necrotizing Enterocolitis (NEC)', 'Congenital Hypothyroidism', 'Umbilical Cord Infection (Omphalitis)', 'Neonatal Anemia']]) for (const dob of ['2026-09-09', '2026-10-10', '2026-10-19']) {
+  it('keeps the safety check, vaccination and the final question in the brief even with many conditions', () => {
+    const conditions = ['Neonatal Jaundice', 'Neonatal Sepsis', 'Respiratory Distress Syndrome', 'Neonatal Seizures', 'Necrotizing Enterocolitis (NEC)', 'Congenital Hypothyroidism', 'Umbilical Cord Infection (Omphalitis)'];
+    for (const dob of ['2026-10-19', '2026-10-10', '2026-09-08']) {
       const brief = svaraBrief({ dob, babyName: 'Aarav', neonatalConditions: conditions, language: 'हिन्दी' }, now, [], {}, 3760);
       expect(brief.length, dob).toBeLessThanOrEqual(3760);
-      for (const q of todaysCheckin({ dob, neonatalConditions: conditions }, now).questions.filter((x) => ['feeding-well', 'convulsions', 'fast-breathing', 'chest-indrawing', 'moves-independently', 'hot-cold', 'temp-reading', 'yellow-palms'].includes(x.key ?? ''))) expect(brief, q.key).toContain(q.text.slice(-40));
+      expect(brief).toContain('[Safety check] A quick safety check.');
       expect(brief).toContain('[Vaccination]'); expect(brief).toContain('[Caregiver concerns] Before we finish');
+      expect(brief).toContain('Never diagnose');
     }
   });
 });

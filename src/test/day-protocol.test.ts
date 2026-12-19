@@ -13,7 +13,7 @@ describe('day-wise Svara protocol', () => {
     expect(t.opening).toBe('Namaste, this is Svara calling from Nayuva, the newborn care companion. This is a short call to see how the little one is doing at home, with a few quick questions along the way. Is now a good time?');
     expect(t.agenda).toContain("Today's care plan contains these topics");
     expect(t.agenda).toContain('Aarav');
-    expect([...new Set(t.questions.map(q => q.topic))]).toEqual(['Vaccination', 'Feeding', 'Growth and development', 'Caregiver concerns', 'Safety check']);
+    expect([...new Set(t.questions.map(q => q.topic))]).toEqual(['Vaccination', 'Growth and development', 'Feeding', 'Safety check', 'Caregiver concerns']);
     expect(t.questions.at(-1)?.source).toBe('final');
   });
   it('adds a condition observation question for jaundice', () => {
