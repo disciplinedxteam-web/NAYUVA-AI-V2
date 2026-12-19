@@ -12,6 +12,13 @@
 - [ ] Native-speaker check of the translated opening greeting in the ten Indian languages
 - [ ] Demo babies age one day every day: the oldest passes day 30 on 24 Dec; birth dates need moving forward before a later demo
 
+## Current request: nurse follow-up button, appointment pop-up, doctor tabs, more demo data
+- [x] Nurse follow-up button: latest five families who missed a check-in or appointment, with Call, WhatsApp and Taal
+- [x] Caregiver appointment pop-up for today and tomorrow, shown again on every page load
+- [x] Doctor Care Updates: Priority and Review only
+- [x] Demo data: 31 check-ins waiting for nurses (10 Priority, 13 Review, 8 Routine), 16 waiting for doctors, fuller growth charts, more Milan requests and Lekha visits
+- [ ] Demo mobile numbers are invented: put a real number in a Care Plan before tapping Call or WhatsApp in a demo
+
 ## Waiting on real-world checks
 - [ ] A real Svara conversation end to end (questions, category, chosen language) — needs a live call and the Sarvam agent published
 - [ ] A full online visit between two people — needs two devices

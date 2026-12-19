@@ -3110,18 +3110,16 @@ a.chat-picker-item { text-decoration:none; color:inherit; }
 @media (max-width: 640px) { .growth-compare, .growth-form { grid-template-columns: 1fr; } }
 
 /* Nurse follow-up button: families who missed a check-in or an appointment */
-.missed-toggle { position:relative; display:inline-flex; }
 .missed-orb { position:relative; width:44px; height:44px; border-radius:999px; display:grid; place-items:center; border:1px solid color-mix(in oklab,var(--primary) 30%,var(--border)); cursor:pointer; color:var(--primary); background:color-mix(in oklab,var(--card) 70%,transparent); backdrop-filter:blur(14px); }
 .missed-orb.is-live { border:0; color:var(--primary-foreground); background:linear-gradient(135deg,oklch(0.74 0.16 62),var(--primary-deep)); animation:missed-blink 1.6s ease-in-out infinite; }
 .missed-orb svg { width:19px; height:19px; }
 .missed-orb span { position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; padding:0 5px; border-radius:999px; font-size:10px; font-weight:700; display:grid; place-items:center; background:var(--card-foreground); color:var(--background); }
-.missed-toggle.is-open .missed-orb { animation:search-pop .3s ease both; }
 @keyframes missed-blink { 0%,100% { box-shadow:0 0 0 0 oklch(0.74 0.16 62 / .55); filter:brightness(1); } 50% { box-shadow:0 0 0 10px oklch(0.74 0.16 62 / 0); filter:brightness(1.15); } }
-.missed-panel { position:absolute; right:0; top:54px; width:min(400px,calc(100vw - 28px)); max-height:min(76vh,640px); overflow:auto; padding:16px; border-radius:22px; border:1px solid color-mix(in oklab,var(--primary) 18%,var(--border)); background:color-mix(in oklab,var(--background) 86%,transparent); backdrop-filter:blur(22px); box-shadow:0 24px 60px -24px color-mix(in oklab,var(--primary-deep) 45%,transparent); animation:tray-in .25s ease both; text-align:left; }
+.missed-panel { width:min(400px,calc(100vw - 28px)); max-height:min(76vh,640px); overflow:auto; padding:16px; border-radius:22px; border:1px solid color-mix(in oklab,var(--primary) 18%,var(--border)); background:var(--popover); color:var(--popover-foreground); box-shadow:0 24px 60px -24px color-mix(in oklab,var(--primary-deep) 45%,transparent); text-align:left; }
 .missed-panel header h2 { font-size:16px; font-weight:700; line-height:1.2; }
 .missed-panel header p { margin-top:3px; font-size:12px; color:var(--muted-foreground); }
 .missed-panel > ul { display:grid; gap:10px; margin:14px 0 12px; }
-.missed-item { padding:12px; border-radius:16px; border:1px solid var(--border); background:var(--card); }
+.missed-item { padding:12px; border-radius:16px; border:1px solid var(--border); background:color-mix(in oklab,var(--primary) 4%,transparent); }
 .missed-who { display:flex; flex-direction:column; gap:1px; }
 .missed-who strong { font-size:14px; }
 .missed-who span { font-size:12px; color:var(--muted-foreground); }
@@ -3156,4 +3154,4 @@ a.chat-picker-item { text-decoration:none; color:inherit; }
 .appt-popup-card dt svg { width:14px; height:14px; }
 .appt-popup-todo { margin-top:12px; padding-top:12px; border-top:1px dashed var(--border); font-size:13px; line-height:1.5; }
 .appt-popup-actions { display:flex; justify-content:flex-end; gap:8px; }
-@media (prefers-reduced-motion: reduce) { .missed-orb, .missed-panel { animation:none !important; } }
+@media (prefers-reduced-motion: reduce) { .missed-orb { animation:none !important; } }

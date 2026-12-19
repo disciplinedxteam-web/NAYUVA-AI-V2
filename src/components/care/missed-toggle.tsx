@@ -1,25 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ArrowRight, CalendarX2, MessageCircle, Mic, Phone, PhoneMissed, X } from 'lucide-react';
 import { followUpMessage, type MissedProfile } from '@/lib/reminders';
 
 /** Blinking round button for nurses: the five families who most recently missed a Svara check-in or a Milan
- * appointment, what each one missed, and one-tap call, WhatsApp and Taal follow-up. Clicking outside closes it. */
+ * appointment, what each one missed, and one-tap call, WhatsApp and Taal follow-up. Clicking outside closes it.
+ * The list opens in a popover layer so the dashboard widgets can never draw over it. */
 export function MissedToggle({ profiles, onTaal }: { profiles: MissedProfile[]; onTaal: () => void }) {
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
-    document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
-    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
-  }, [open]);
   const count = profiles.length, taal = () => { setOpen(false); onTaal(); };
-  return <div ref={ref} className={`missed-toggle ${open ? 'is-open' : ''}`}>
-    <button type="button" className={`missed-orb ${count ? 'is-live' : ''}`} aria-expanded={open} aria-label={open ? 'Close missed follow-ups' : `Missed check-ins and appointments${count ? `, ${count} families` : ''}`} onClick={() => setOpen((v) => !v)}>
+  return <Popover open={open} onOpenChange={setOpen}>
+    <PopoverTrigger asChild><button type="button" className={`missed-orb ${count && !open ? 'is-live' : ''}`} aria-label={open ? 'Close missed follow-ups' : `Missed check-ins and appointments${count ? `, ${count} families` : ''}`} >
       {open ? <X /> : <PhoneMissed />}{!open && count > 0 && <span>{count}</span>}
-    </button>
-    {open && <section className="missed-panel" aria-label="Missed check-ins and appointments">
+    </button></PopoverTrigger>
+    <PopoverContent align="end" sideOffset={10} className="missed-panel" aria-label="Missed check-ins and appointments">
       <header><div><h2>Missed follow-ups</h2><p>The {count === 1 ? 'family' : `${count || 'five'} families`} who most recently missed a Svara check-in or a Milan appointment.</p></div></header>
       {count ? <ul>{profiles.map((p) => <li key={p.babyId} className="missed-item">
         <div className="missed-who"><strong>{p.babyName}</strong><span>{p.caregiverName}{p.phone ? ` · +91 ${p.phone.slice(0, 5)} ${p.phone.slice(5)}` : ''}</span></div>
@@ -33,6 +27,6 @@ export function MissedToggle({ profiles, onTaal }: { profiles: MissedProfile[]; 
         </div>
       </li>)}</ul> : <p className="missed-empty">Nobody has missed a check-in or an appointment in the last few days.</p>}
       <button type="button" className="missed-all" onClick={taal}>View every family in Taal<ArrowRight aria-hidden="true" /></button>
-    </section>}
-  </div>;
+    </PopoverContent>
+  </Popover>;
 }
