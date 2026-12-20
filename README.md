@@ -76,6 +76,12 @@ Made-up data only. Every demo password is `Nayuva@2026`.
 | Doctor | `dr.ananya@nayuva.health` | Escalated check-ins for her own babies |
 | Hospital admin | `admin@nayuva.health` | Staff and audit log only, never patient records |
 
+### Browser & Audio Verification
+
+- **Recommended Browsers:** Google Chrome, Microsoft Edge, Brave (full Web Speech API & WebRTC support for Svara voice check-ins and Milan video visits).
+- **Permissions:** Allow microphone access when testing Svara daily check-ins and Lekha clinical consultation listening.
+- **Mobile Responsive:** Verified across desktop (1920x1080, 1440x900) and mobile viewports (iOS Safari, Android Chrome).
+
 ## Tests
 
 | Command | What it runs |
