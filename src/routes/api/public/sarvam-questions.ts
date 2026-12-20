@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { CONCERN_RULE } from '@/lib/emergency';
 import { z } from 'zod';
 
 /** Sarvam tool `fetch_check_in_questions`: returns this baby's personalised, approved questions. */
@@ -61,7 +62,7 @@ export const Route = createFileRoute('/api/public/sarvam-questions')({
           language: day.language,
           missing_approved_topics: missingTopics,
           previous_answers: responses ?? [],
-          instructions: (languageLine ? languageLine + ' ' : '') + SVARA_STYLE + " Skip any question that has ask_only_if unless the caregiver said yes to the question before it. Vaccination questions are mandatory. Repeat back any number the caregiver gives (feeds, wet diapers, temperature, weight) to confirm it. The opening_line greeting is spoken once at the start; never repeat it or ask again if it is a good time. Once the caregiver agrees, say the day and that today's care plan contains these topics, then begin. Ask any follow-up questions about the last check-in first. Never diagnose or give treatment advice. Ask only the returned approved questions, one at a time. Use context_note and previous_answers to ask what changed; do not repeat answered questions within this check-in. Never invent generic replacement questions. Save each exact answer with submit_observation. Ask the mandatory final concern last.",
+          instructions: (languageLine ? languageLine + ' ' : '') + CONCERN_RULE + ' ' + SVARA_STYLE + " Skip any question that has ask_only_if unless the caregiver said yes to the question before it. Vaccination questions are mandatory. Repeat back any number the caregiver gives (feeds, wet diapers, temperature, weight) to confirm it. The opening_line greeting is spoken once at the start; never repeat it or ask again if it is a good time. Once the caregiver agrees, say the day and that today's care plan contains these topics, then begin. Ask any follow-up questions about the last check-in first. Never diagnose or give treatment advice. Ask only the returned approved questions, one at a time. Use context_note and previous_answers to ask what changed; do not repeat answered questions within this check-in. Never invent generic replacement questions. Save each exact answer with submit_observation. Ask the mandatory final concern last.",
           previous_updates: (cards ?? []).map((c) => { const k = parseCard(c.summary_text); return k ? k.topics.map((t) => `${t.title}: ${t.finding}`).join('; ') : c.category; }),
           clinician_instructions: (ins ?? []).filter((i) => !i.expires_on || i.expires_on >= today).map((i) => i.instruction),
           questions,
