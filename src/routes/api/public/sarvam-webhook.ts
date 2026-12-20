@@ -50,12 +50,23 @@ export const Route = createFileRoute('/api/public/sarvam-webhook')({
         const confirmed = (answers ?? []).filter((a) => a.original_text);
         const { isConversationComplete } = await import('@/lib/svara-agent-contract');
         // Same rule as the website: a call that ends too early never becomes a card.
-        const { storedEmergency, URGENT } = await import('@/lib/emergency');
-        // An emergency found during the call sends the card however short the call was.
-        const flagged = storedEmergency(s.summary);
-        const hasCaregiver = flagged.length > 0 || confirmed.length >= 2 || isConversationComplete(lines);
+        const { storedEmergency, emergencyFlag, URGENT } = await import('@/lib/emergency');
         const evidence = lines.some((l) => l.role === 'user') ? lines : confirmed.flatMap((a) => [{ role: 'bot', content: `[${a.topic}]` }, { role: 'user', content: String(a.original_text) }]);
-        const summaryJson = { provider_status: p.status ?? null, duration_seconds: p.duration ?? null, final_agent_variables: (p.final_agent_variables ?? null) as Json, received_at: new Date().toISOString(), ...(flagged.length ? { emergency: ((s.summary ?? {}) as Record<string, Json>)['emergency'] ?? null } : {}) };
+        // An emergency found during the call sends the card however short the call was.
+        let flagged = storedEmergency(s.summary);
+        let flag: Json = ((s.summary ?? {}) as Record<string, Json>)['emergency'] ?? null;
+        const longEnough = confirmed.length >= 2 || isConversationComplete(lines);
+        // A caregiver who reports a danger sign and hangs up has said too little for an ordinary card. Their words are
+        // still checked against the fixed Priority rules, so an emergency is never lost because the call was short.
+        if (!flagged.length && !longEnough && status === 'completed' && evidence.some((l) => l.role === 'user')) {
+          try {
+            const { screenSvaraLines } = await import('@/lib/care.functions');
+            const found = await Promise.race([screenSvaraLines(evidence, s.plan_snapshot), new Promise<string[]>((done) => setTimeout(() => done([]), 8000))]);
+            if (found.length) { flagged = found; flag = emergencyFlag(found) as Json; }
+          } catch (e) { console.error('emergency check failed', e instanceof Error ? e.message : 'unknown'); }
+        }
+        const hasCaregiver = flagged.length > 0 || longEnough;
+        const summaryJson = { provider_status: p.status ?? null, duration_seconds: p.duration ?? null, final_agent_variables: (p.final_agent_variables ?? null) as Json, received_at: new Date().toISOString(), ...(flagged.length ? { emergency: flag } : {}) };
         await db.from('checkin_sessions').update({
           call_status: status === 'completed' && !hasCaregiver ? 'completed_no_transcript' : status,
           failure_code: status === 'completed' ? (hasCaregiver ? null : 'no_caregiver_transcript') : (p.status ?? 'unknown'),
@@ -76,6 +87,12 @@ export const Route = createFileRoute('/api/public/sarvam-webhook')({
           try { draft = { ...(await draftSvaraSummary(source, s.plan_snapshot)), source: qa.length ? 'confirmed_answers' : 'sarvam_llm' }; }
           catch (e) { console.error('svara draft attempt failed', e instanceof Error ? e.message : 'unknown'); }
         }
+        if (!draft && flagged.length) {
+          // No written summary could be made: the nurse still gets the caregiver's own words at once.
+          const { sendEmergencyCard } = await import('@/lib/care.functions');
+          await sendEmergencyCard(db, { id: s.id, baby_id: s.baby_id, plan_snapshot: s.plan_snapshot, summary: { ...summaryJson, emergency: flag } }, evidence, flagged, null, true);
+          return Response.json({ ok: true, draft: true, submitted: true, emergency: true });
+        }
         if (!draft) {
           // Structured fallback (never a paragraph): one topic per confirmed answer, queued for review.
           const { normalizeCard } = await import('@/lib/care-card');
@@ -89,7 +106,7 @@ export const Route = createFileRoute('/api/public/sarvam-webhook')({
         if (flagged.length || drafted?.priority === URGENT) {
           const { sendEmergencyCard } = await import('@/lib/care.functions');
           const reasons = flagged.length ? flagged : drafted?.rules?.length ? drafted.rules : ['Urgent danger sign reported'];
-          await sendEmergencyCard(db, { id: s.id, baby_id: s.baby_id, plan_snapshot: s.plan_snapshot, summary: { ...summaryJson, emergency: { reasons, at: new Date().toISOString() } } }, evidence, reasons, drafted);
+          await sendEmergencyCard(db, { id: s.id, baby_id: s.baby_id, plan_snapshot: s.plan_snapshot, summary: { ...summaryJson, emergency: flagged.length ? flag : { reasons, at: new Date().toISOString() } } }, evidence, reasons, drafted);
           return Response.json({ ok: true, draft: true, submitted: true, emergency: true });
         }
         await db.from('checkin_sessions').update({ status: 'awaiting_confirmation', summary: { ...summaryJson, ...draft } as Json }).eq('id', s.id).neq('status', 'submitted');

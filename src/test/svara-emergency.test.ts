@@ -13,6 +13,7 @@ import { answerTopics, emergencyMessage, emergencyToolNote, isEmergencyCard, sto
 import { dialable, directionsLink, distanceKm, distanceLabel, nearestHospitals } from '@/lib/nearest-hospital';
 import { normalizeFacts } from '@/lib/triage-rules';
 import { staffReminders } from '@/lib/reminders';
+import { svaraBrief } from '@/lib/day-protocol';
 import { webhookToken } from '@/lib/svara-webhook-auth';
 import { Route as Observations } from '@/routes/api/public/sarvam-observations';
 import { Route as Webhook } from '@/routes/api/public/sarvam-webhook';
@@ -173,6 +174,47 @@ describe('phone check-in', () => {
     expect(await res.json()).toMatchObject({ submitted: true, emergency: true });
     expect(table('health_cards')).toEqual([expect.objectContaining({ priority: 'Priority Review', triage_status: 'pending' })]);
     expect(table('checkin_sessions')[0]).toMatchObject({ status: 'submitted' });
+  });
+  it('checks a worry the caregiver raises on their own, however short, and ends the call when it is a danger sign', async () => {
+    await openHospital(plan); as('family');
+    const id = (await call<{ sessionId: string }>(care.prepareSvaraSession, { channel: 'phone' })).sessionId;
+    modelSays(facts({}));
+    const calm = await (await post(Observations, { check_in_id: id, question_id: 'urgent_concern', answer: 'He sneezes' })).json();
+    expect(calm.emergency).toBeUndefined(); expect(calm.urgency_note).toContain('urgent_concern'); expect(calm.urgency_note).not.toMatch(/call emergency services|call your doctor/i);
+    modelSays(facts({ convulsions: 'yes' }));
+    const r = await (await post(Observations, { check_in_id: id, question_id: 'urgent_concern', answer: 'Body jerking' })).json();
+    expect(r).toMatchObject({ emergency: true, end_call: true });
+    expect(r.urgency_note).toContain('nearest hospital'); expect(r.urgency_note).toContain('alerted your care team');
+    // Both things the caregiver said reach the nurse, on a Priority card nobody had to approve.
+    expect(table('caregiver_responses').map((a) => a['original_text'])).toEqual(['He sneezes Body jerking']);
+    expect(table('health_cards')).toEqual([expect.objectContaining({ priority: 'Priority Review', triage_status: 'pending', scoring_result: expect.objectContaining({ emergency: true }) })]);
+    expect(String(table('health_cards')[0]!['summary_text'])).toContain('Body jerking');
+  });
+  it('never loses an emergency because the caregiver hung up after one sentence', async () => {
+    await openHospital(plan); as('family');
+    const id = (await call<{ sessionId: string }>(care.prepareSvaraSession, { channel: 'phone' })).sessionId;
+    table('checkin_sessions')[0]!['attempt_id'] = 'attempt-short';
+    // The fixed rules are checked first; no written summary can be made afterwards, so the caregiver's own words are sent.
+    modelSays(facts({ blueLips: 'yes' }));
+    const res = await post(Webhook, { attempt_id: 'attempt-short', status: 'completed', interaction_transcript: [{ role: 'agent', text: 'Is now a good time?' }, { role: 'user', text: 'Her lips have turned blue, please help' }] }, `http://localhost/api?token=${await webhookToken(id, 'test-key')}`);
+    expect(await res.json()).toMatchObject({ submitted: true, emergency: true });
+    expect(table('health_cards')).toEqual([expect.objectContaining({ priority: 'Priority Review', triage_status: 'pending' })]);
+    expect(String(table('health_cards')[0]!['summary_text'])).toContain('lips have turned blue');
+    as('family'); expect(await call(care.getSvaraCallStatus, { sessionId: id })).toMatchObject({ status: 'submitted', emergency: ['Blue lips or tongue'] });
+  });
+  it('still makes no card for a short call with nothing urgent in it', async () => {
+    await openHospital(plan); as('family');
+    const id = (await call<{ sessionId: string }>(care.prepareSvaraSession, { channel: 'phone' })).sessionId;
+    table('checkin_sessions')[0]!['attempt_id'] = 'attempt-calm';
+    modelSays(facts({}));
+    const res = await post(Webhook, { attempt_id: 'attempt-calm', status: 'completed', interaction_transcript: [{ role: 'agent', text: 'Is now a good time?' }, { role: 'user', text: 'Not now, call later' }] }, `http://localhost/api?token=${await webhookToken(id, 'test-key')}`);
+    expect(await res.json()).toMatchObject({ draft: false });
+    expect(table('health_cards')).toHaveLength(0);
+  });
+  it('tells the voice agent to pass every worry to the safety check instead of advising by itself', () => {
+    for (const brief of [svaraBrief({ dob: plan.dob, babyName: 'Ananya Iyer' }), svaraBrief({ dob: plan.dob, babyName: 'Ananya Iyer', language: 'Telugu' }, Date.now(), [], {}, 3800)]) {
+      expect(brief).toContain('question_id "urgent_concern"'); expect(brief).toContain('marked URGENT'); expect(brief).not.toMatch(/seek medical help/i);
+    }
   });
 });
 

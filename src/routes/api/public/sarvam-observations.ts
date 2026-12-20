@@ -27,22 +27,26 @@ export const Route = createFileRoute('/api/public/sarvam-observations')({
         if (!s || s.status === 'submitted' || Date.now() - new Date(s.created_at).getTime() > 2 * 86400000) return Response.json({ saved: false, error: 'check-in not found' }, { status: 404 });
         // A tool call proves the caregiver answered: show the live state on screen.
         await db.from('checkin_sessions').update({ call_status: 'in_progress' }).eq('id', s.id).in('call_status', ['initiating', 'call_placed']);
+        const { CONCERN_QUESTION_ID, calmToolNote, emergencyFlag, emergencyToolNote, storedEmergency } = await import('@/lib/emergency');
         const { data: q } = await db.from('question_bank').select('topic').eq('id', r.data.question_id).maybeSingle();
-        const topic = q?.topic ?? r.data.topic ?? (r.data.question_id === 'q_final_concerns' ? 'concerns' : r.data.question_id.replace(/^topic_/, ''));
+        // A worry the caregiver raised on their own, outside the day's questions: always checked, and each one is kept.
+        const concern = r.data.question_id === CONCERN_QUESTION_ID;
+        const topic = concern ? 'Caregiver concerns' : q?.topic ?? r.data.topic ?? (r.data.question_id === 'q_final_concerns' ? 'concerns' : r.data.question_id.replace(/^topic_/, ''));
+        let answer = r.data.answer;
+        if (concern) { const { data: earlier } = await db.from('caregiver_responses').select('original_text').eq('session_id', s.id).eq('question_id', CONCERN_QUESTION_ID).maybeSingle(); const before = String(earlier?.original_text ?? '').trim(); if (before && !before.includes(answer)) answer = `${before} ${answer}`.slice(0, 3000); }
         // Idempotent per question: a repeated answer replaces the earlier one.
         await db.from('caregiver_responses').delete().eq('session_id', s.id).eq('question_id', r.data.question_id);
-        const { error } = await db.from('caregiver_responses').insert({ session_id: s.id, baby_id: s.baby_id, question_id: r.data.question_id, topic, original_text: r.data.answer, confirmation_status: 'confirmed_in_call' });
+        const { error } = await db.from('caregiver_responses').insert({ session_id: s.id, baby_id: s.baby_id, question_id: r.data.question_id, topic, original_text: answer, confirmation_status: 'confirmed_in_call' });
         if (error) return Response.json({ saved: false, error: 'could not save' }, { status: 500 });
         // Emergency check on everything answered so far. It is capped so a slow check never stalls the call;
         // the finished call is checked against the same rules again.
         try {
           const { screenSvaraLines, sendEmergencyCard } = await import('@/lib/care.functions');
-          const { emergencyFlag, emergencyToolNote, storedEmergency } = await import('@/lib/emergency');
           const { data: full } = await db.from('checkin_sessions').select('id,baby_id,plan_snapshot,summary').eq('id', s.id).maybeSingle();
           const { data: said } = await db.from('caregiver_responses').select('topic,question_id,original_text').eq('session_id', s.id).order('created_at');
           const lines = (said ?? []).filter((a) => a.original_text).flatMap((a) => [{ role: 'bot', content: `[${a.topic}]` }, { role: 'user', content: String(a.original_text) }]);
           // A bare yes or no carries nothing to check, so it is not worth a pause in the call.
-          const worthChecking = /\d/.test(r.data.answer) || r.data.answer.split(/\s+/).length >= 3;
+          const worthChecking = concern || /\d/.test(r.data.answer) || r.data.answer.split(/\s+/).length >= 3;
           if (full && lines.length && (worthChecking || storedEmergency(full.summary).length)) {
             let reasons = storedEmergency(full.summary);
             if (!reasons.length) reasons = await Promise.race([screenSvaraLines(lines, full.plan_snapshot), new Promise<string[]>((done) => setTimeout(() => done([]), 3500))]);
@@ -55,7 +59,7 @@ export const Route = createFileRoute('/api/public/sarvam-observations')({
             }
           }
         } catch (e) { console.error('emergency check failed', e instanceof Error ? e.message : 'unknown'); }
-        return Response.json({ saved: true, status: 'saved', urgency_note: 'Saved for care team review. If the caregiver describes an emergency, tell them to call emergency services or the care team now.' });
+        return Response.json({ saved: true, status: 'saved', urgency_note: calmToolNote });
       },
     },
   },
