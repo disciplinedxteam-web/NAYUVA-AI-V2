@@ -132,9 +132,11 @@ export function SvaraWorkspace({ due, onSaved, settings }: { due: boolean; onSav
   const onAbandoned = useCallback(() => { void (async () => {
     const s = session;
     if (await alreadyUrgent()) return;
+    // A caregiver who reports a danger sign and stops straight away has said too little for a card, but is still checked.
+    if (s && lines.current.some((l) => l.role === 'user' && l.content.trim())) { try { const reasons = await screen(lines.current); if (reasons.length) { onEmergency(reasons); return; } } catch { /* falls through to the ordinary ending */ } }
     if (s && lines.current.length) void persist({ data: { sessionId: s.sessionId, lines: lines.current, interrupted: true } }).catch(() => {});
     setStage('choose'); setOpen('web'); setError('The conversation ended too early, so no Health Card was created. Start again when you are ready.');
-  })(); }, [session, persist, alreadyUrgent]);
+  })(); }, [session, persist, alreadyUrgent, screen, onEmergency]);
 
   // Caregiver rejects the draft: discard it and talk to Svara again from a fresh transcript.
   async function redo() {

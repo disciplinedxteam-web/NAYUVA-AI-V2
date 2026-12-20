@@ -13,7 +13,7 @@ import { answerTopics, emergencyMessage, emergencyToolNote, isEmergencyCard, sto
 import { dialable, directionsLink, distanceKm, distanceLabel, nearestHospitals } from '@/lib/nearest-hospital';
 import { normalizeFacts } from '@/lib/triage-rules';
 import { staffReminders } from '@/lib/reminders';
-import { svaraBrief } from '@/lib/day-protocol';
+import { NEONATAL_CONDITIONS, svaraBrief } from '@/lib/day-protocol';
 import { webhookToken } from '@/lib/svara-webhook-auth';
 import { Route as Observations } from '@/routes/api/public/sarvam-observations';
 import { Route as Webhook } from '@/routes/api/public/sarvam-webhook';
@@ -212,7 +212,9 @@ describe('phone check-in', () => {
     expect(table('health_cards')).toHaveLength(0);
   });
   it('tells the voice agent to pass every worry to the safety check instead of advising by itself', () => {
-    for (const brief of [svaraBrief({ dob: plan.dob, babyName: 'Ananya Iyer' }), svaraBrief({ dob: plan.dob, babyName: 'Ananya Iyer', language: 'Telugu' }, Date.now(), [], {}, 3800)]) {
+    // Full brief, size-limited brief, and the shortest brief used when a baby has many noted conditions.
+    const many = { dob: plan.dob, babyName: 'Ananya Iyer', language: 'Telugu', neonatalConditions: [...NEONATAL_CONDITIONS] };
+    for (const brief of [svaraBrief({ dob: plan.dob, babyName: 'Ananya Iyer' }), svaraBrief({ dob: plan.dob, babyName: 'Ananya Iyer', language: 'Telugu' }, Date.now(), [], {}, 3800), svaraBrief(many, Date.now(), [], {}, 2600)]) {
       expect(brief).toContain('question_id "urgent_concern"'); expect(brief).toContain('marked URGENT'); expect(brief).not.toMatch(/seek medical help/i);
     }
   });

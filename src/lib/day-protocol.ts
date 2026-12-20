@@ -127,10 +127,11 @@ export function svaraBrief(plan: CheckinPlan, now = Date.now(), previous: readon
   const kept: number[] = [];
   for (const i of STYLE_PRIORITY) if (build(head, [...kept, i].sort((a, b) => a - b), body).length <= maxChars) kept.push(i);
   kept.sort((a, b) => a - b);
-  if (build(head, kept, body).length <= maxChars) return build(head, kept, body);
+  // The safety rule (style rule 4) is never dropped to save space: without room for it, the short header below carries it.
+  if (kept.includes(4) && build(head, kept, body).length <= maxChars) return build(head, kept, body);
   // Still too long (many conditions): use a short header, then drop condition questions from the end.
   // Vaccination, the day's topics, the danger signs and the final concern always stay; the questions tool still returns every question.
-  const short = [...(t.language ? [languageRule(t.language)] : []), `DAY ${t.day} CHECK-IN. Say this greeting once and never repeat it: "${t.opening}" When the caregiver agrees, say: "Today is day ${t.day}. Let's go through today's care plan." and ask the first question. If it is not a good time, thank them and end the call. Never diagnose or give treatment advice.`];
+  const short = [...(t.language ? [languageRule(t.language)] : []), `DAY ${t.day} CHECK-IN. Say this greeting once and never repeat it: "${t.opening}" When the caregiver agrees, say: "Today is day ${t.day}. Let's go through today's care plan." and ask the first question. If it is not a good time, thank them and end the call. Never diagnose or give treatment advice. ${CONCERN_RULE}`];
   const list = [...t.questions];
   const lines = (qs: ProtocolQuestion[], cut: boolean) => [body[0]!, ...groupQuestions(qs).map((g, i) => `${i + 1}. [${g.topic}] ${g.questions.map((x) => `${x.onlyIfYes ? '(if yes) ' : ''}${x.text}`).join(' | ')}`), ...(cut ? ['More condition questions are in fetch_check_in_questions; ask those too.'] : [])];
   // A danger sign asked inside a condition group is still a danger sign: it is never dropped.
