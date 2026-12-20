@@ -11,7 +11,6 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as CaregiverEntryRouteImport } from './routes/caregiver-entry'
-import { Route as UrgentPreviewRouteImport } from './routes/urgent-preview'
 import { Route as AdminSectionRouteImport } from './routes/admin.$section'
 import { Route as CareTeamSectionRouteImport } from './routes/care-team.$section'
 import { Route as CaregiverSectionRouteImport } from './routes/caregiver.$section'
@@ -32,11 +31,6 @@ const IndexRoute = IndexRouteImport.update({
 const CaregiverEntryRoute = CaregiverEntryRouteImport.update({
   id: '/caregiver-entry',
   path: '/caregiver-entry',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const UrgentPreviewRoute = UrgentPreviewRouteImport.update({
-  id: '/urgent-preview',
-  path: '/urgent-preview',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminSectionRoute = AdminSectionRouteImport.update({
@@ -100,7 +94,6 @@ const ApiSarvamSplatRoute = ApiSarvamSplatRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/caregiver-entry': typeof CaregiverEntryRoute
-  '/urgent-preview': typeof UrgentPreviewRoute
   '/admin/$section': typeof AdminSectionRoute
   '/care-team/$section': typeof CareTeamSectionRoute
   '/caregiver/$section': typeof CaregiverSectionRoute
@@ -116,7 +109,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/caregiver-entry': typeof CaregiverEntryRoute
-  '/urgent-preview': typeof UrgentPreviewRoute
   '/admin/$section': typeof AdminSectionRoute
   '/care-team/$section': typeof CareTeamSectionRoute
   '/caregiver/$section': typeof CaregiverSectionRoute
@@ -133,7 +125,6 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/caregiver-entry': typeof CaregiverEntryRoute
-  '/urgent-preview': typeof UrgentPreviewRoute
   '/admin/$section': typeof AdminSectionRoute
   '/care-team/$section': typeof CareTeamSectionRoute
   '/caregiver/$section': typeof CaregiverSectionRoute
@@ -151,7 +142,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/caregiver-entry'
-    | '/urgent-preview'
     | '/admin/$section'
     | '/care-team/$section'
     | '/caregiver/$section'
@@ -167,7 +157,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/caregiver-entry'
-    | '/urgent-preview'
     | '/admin/$section'
     | '/care-team/$section'
     | '/caregiver/$section'
@@ -183,7 +172,6 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/caregiver-entry'
-    | '/urgent-preview'
     | '/admin/$section'
     | '/care-team/$section'
     | '/caregiver/$section'
@@ -200,7 +188,6 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CaregiverEntryRoute: typeof CaregiverEntryRoute
-  UrgentPreviewRoute: typeof UrgentPreviewRoute
   AdminSectionRoute: typeof AdminSectionRoute
   CareTeamSectionRoute: typeof CareTeamSectionRoute
   CaregiverSectionRoute: typeof CaregiverSectionRoute
@@ -228,13 +215,6 @@ declare module '@tanstack/react-router' {
       path: '/caregiver-entry'
       fullPath: '/caregiver-entry'
       preLoaderRoute: typeof CaregiverEntryRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/urgent-preview': {
-      id: '/urgent-preview'
-      path: '/urgent-preview'
-      fullPath: '/urgent-preview'
-      preLoaderRoute: typeof UrgentPreviewRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/$section': {
@@ -320,7 +300,6 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CaregiverEntryRoute: CaregiverEntryRoute,
-  UrgentPreviewRoute: UrgentPreviewRoute,
   AdminSectionRoute: AdminSectionRoute,
   CareTeamSectionRoute: CareTeamSectionRoute,
   CaregiverSectionRoute: CaregiverSectionRoute,
