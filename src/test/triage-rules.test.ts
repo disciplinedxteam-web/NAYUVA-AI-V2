@@ -56,7 +56,7 @@ describe('Svara triage rules', () => {
     expect(priority({ signs: { convulsions: 'no', grunting: 'unknown', blueLips: 'maybe' } })).toBe('Routine');
   });
   it('has a rule for every Care Plan topic area', () => {
-    expect([...new Set(TRIAGE_RULES.map((r) => r.topic))]).toEqual(['Temperature', 'Feeding', 'Urine', 'Stool and tummy', 'Breathing and colour', 'Jaundice', 'Alertness and movement', 'Umbilical cord', 'Skin', 'Weight and growth', 'Vaccination']);
+    expect([...new Set(TRIAGE_RULES.map((r) => r.topic))]).toEqual(['Temperature', 'Feeding', 'Urine', 'Stool and tummy', 'Breathing and colour', 'Jaundice', 'Alertness and movement', 'Caregiver concerns', 'Umbilical cord', 'Skin', 'Weight and growth', 'Vaccination']);
   });
 });
 

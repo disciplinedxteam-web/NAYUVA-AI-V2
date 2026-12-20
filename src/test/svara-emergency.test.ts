@@ -11,7 +11,7 @@ import { emptyPlan } from '@/lib/care-domain';
 import { indiaDate } from '@/lib/growth-data';
 import { answerTopics, emergencyMessage, emergencyToolNote, isEmergencyCard, storedEmergency, urgentReasons } from '@/lib/emergency';
 import { dialable, directionsLink, distanceKm, distanceLabel, nearestHospitals } from '@/lib/nearest-hospital';
-import { normalizeFacts } from '@/lib/triage-rules';
+import { factsWithSpoken, normalizeFacts, spokenSigns } from '@/lib/triage-rules';
 import { staffReminders } from '@/lib/reminders';
 import { NEONATAL_CONDITIONS, svaraBrief } from '@/lib/day-protocol';
 import { webhookToken } from '@/lib/svara-webhook-auth';
@@ -34,6 +34,18 @@ const osm = { elements: [
 ] };
 
 describe('emergency rules', () => {
+  it('treats "not able to breathe" and a plea for urgent help as an emergency without relying on the model', () => {
+    const said = (content: string) => [{ role: 'bot', content: 'Is now a good time?' }, { role: 'user', content }];
+    expect(urgentReasons(factsWithSpoken(null, said('My baby is not able to breathe. I need urgent help.')), 27)).toEqual(expect.arrayContaining(['Not able to breathe or struggling to breathe', 'Caregiver asked for urgent help']));
+    for (const words of ["She can't breathe properly", 'He is struggling to breathe', 'The baby is choking', 'He is having trouble breathing']) expect(spokenSigns(said(words)), words).toMatchObject({ cannotBreathe: 'yes' });
+    expect(spokenSigns(said('She stopped breathing for a moment'))).toEqual({ breathingPauses: 'yes' });
+    for (const words of ['Please help, this is an emergency', 'I need help immediately']) expect(spokenSigns(said(words)), words).toMatchObject({ urgentHelp: 'yes' });
+    // The model's "unknown" never cancels words the caregiver plainly said, and a sign the model found is kept.
+    expect(urgentReasons(factsWithSpoken(facts({ cannotBreathe: 'unknown', convulsions: 'yes' }).facts, said('He is unable to breathe')), 5)).toEqual(expect.arrayContaining(['Not able to breathe or struggling to breathe', 'Convulsions or fits']));
+    // Ordinary answers, denials and Svara's own questions are not an emergency.
+    for (const words of ['She is breathing fine, no trouble breathing at all', 'He is not breathing fast', 'No, it is not an emergency', 'She is feeding well and I need no help']) expect(spokenSigns(said(words)), words).toEqual({});
+    expect(spokenSigns([{ role: 'bot', content: 'Is the baby not able to breathe?' }, { role: 'user', content: 'No' }])).toEqual({});
+  });
   it('is an emergency only when a fixed Priority rule matches what the caregiver said', () => {
     expect(urgentReasons(normalizeFacts(facts({ convulsions: 'yes', blueLips: 'yes' }).facts), 5)).toEqual(expect.arrayContaining(['Convulsions or fits', 'Blue lips or tongue']));
     expect(urgentReasons(normalizeFacts(facts({}, { temperatureC: 38.4 }).facts), 5)).toEqual(['Temperature above 37.5 °C']);
@@ -156,7 +168,7 @@ describe('phone check-in', () => {
     expect(table('health_cards')).toHaveLength(0);
   });
   it('tells Svara to say the urgent message and end the call, and alerts the nurse straight away', async () => {
-    modelSays(facts({ breathingPauses: 'yes' }));
+    // "Stopped breathing" is one of the plainly spoken signs, so the fixed words decide without the model.
     const r = await (await post(Observations, { check_in_id: sessionId, question_id: 'danger-detail', answer: 'She stopped breathing for a few seconds twice today', topic: 'Safety check' })).json();
     expect(r).toMatchObject({ saved: true, emergency: true, end_call: true });
     expect(r.urgency_note).toContain('URGENT'); expect(r.urgency_note).toContain('1 0 8'); expect(r.urgency_note).not.toContain('Ananya');
@@ -234,5 +246,20 @@ describe('finding a hospital', () => {
     as('family'); for (let i = 0; i < 6; i++) sarvam.replies.push({ status: 502, json: {} });
     expect(await call(care.findNearestHospital, hyderabad)).toEqual({ hospitals: [] });
     await expect(call(care.findNearestHospital, { lat: 200, lng: 0 })).rejects.toThrow();
+  });
+});
+
+describe('a caregiver who says the baby cannot breathe', () => {
+  it('gets the urgent message on the first sentence of a phone call, and the nurse gets the card at once', async () => {
+    await openHospital(plan); as('family');
+    const id = (await call<{ sessionId: string }>(care.prepareSvaraSession, { channel: 'phone' })).sessionId;
+    const before = sarvam.calls.length;
+    const r = await (await post(Observations, { check_in_id: id, question_id: 'urgent_concern', answer: 'My baby is not able to breathe. I need urgent help.' })).json() as Record<string, unknown>;
+    expect(r).toMatchObject({ saved: true, emergency: true, end_call: true });
+    expect(String(r['urgency_note'])).toContain('nearest hospital');
+    // Decided by the fixed words alone: no model was asked, so nothing can read the sentence differently.
+    expect(sarvam.calls).toHaveLength(before);
+    expect(table('health_cards')).toEqual([expect.objectContaining({ priority: 'Priority Review', triage_status: 'pending' })]);
+    as('family'); expect(await call(care.getSvaraCallStatus, { sessionId: id })).toMatchObject({ status: 'submitted', emergency: expect.arrayContaining(['Not able to breathe or struggling to breathe']) });
   });
 });

@@ -213,7 +213,7 @@ export const confirmSvaraSession=createServerFn({method:'POST'}).inputValidator(
 /** Shared Svara draft (browser + phone). The model only writes the topic summary and extracts what the caregiver said;
  * the Priority / Review / Routine category is decided by the fixed rules in triage-rules, never by the model. */
 export async function draftSvaraSummary(transcript:{role:string;content:string}[],plan:unknown){
- const {sarvamChat,parseJsonObject}=await import('./sarvam.server');const {normalizeCard}=await import('./care-card');const {FACTS_PROMPT,normalizeFacts,triageCard}=await import('./triage-rules');const {babyDay}=await import('./day-protocol');const {vaccinesDue}=await import('./vaccination');const {ageInDays,indiaDate}=await import('./growth-data');
+ const {sarvamChat,parseJsonObject}=await import('./sarvam.server');const {normalizeCard}=await import('./care-card');const {FACTS_PROMPT,factsWithSpoken,triageCard}=await import('./triage-rules');const {babyDay}=await import('./day-protocol');const {vaccinesDue}=await import('./vaccination');const {ageInDays,indiaDate}=await import('./growth-data');
  const p=((plan??{}) as Record<string,unknown>);const topics=p['categories']??[];
  const out=await sarvamChat([{role:'system',content:'You turn a newborn home check-in transcript into a structured Health Card. Use ONLY what the caregiver (role user) said; never invent answers, diagnose or recommend treatment. Make one topic ONLY for each care topic that was actually asked about and answered in this transcript (use the care topic name as title, max 4 words); never add a topic that was not talked about, and add "Caregiver concerns" only if the caregiver raised one. finding = a compact, specific topic-wise summary retaining reported amounts, frequencies, dates and changes (up to 200 characters); never a general paragraph. status = "Normal" when the caregiver reported nothing unusual, "Concern" when they reported a problem, change or worry. Never output a topic with status "Not discussed"; omit it instead. quote = the caregiver\'s own short words. Do NOT decide a priority or category; fixed rules do that. summary = a 2-4 sentence concluding paragraph that synthesises the stated facts only (no new findings, diagnoses or advice). '+FACTS_PROMPT+' Reply JSON only: {"topics":[{"title":string,"finding":string,"status":string,"quote":string}],"summary":string,"facts":{"temperatureC":number|null,"feeds24h":number|null,"wetDiapers24h":number|null,"weightKg":number|null,"weightDate":string|null,"signs":{[key]:"yes"|"no"|"unknown"},"vaccination":{"birth":string,"sixWeek":string}}}.'},{role:'user',content:JSON.stringify({today:indiaDate(Date.now()),careTopics:topics,transcript}).slice(0,20000)}],{maxTokens:2200});
  const raw=parseJsonObject(out) as Record<string,unknown>|null;
@@ -221,7 +221,7 @@ export async function draftSvaraSummary(transcript:{role:string;content:string}[
  const base=normalizeCard({...(raw??{}),priority:'Routine'});
  // Without a date of birth the day-specific rules (first 24 hours, after day 14) cannot apply.
  const day=typeof p['dob']==='string'&&p['dob']?babyDay(p['dob']):2;const selected=Array.isArray(p['vaccinations'])?(p['vaccinations'] as string[]):undefined;const due=vaccinesDue(selected,day);
- const facts=normalizeFacts(raw?.['facts']);
+ const facts=factsWithSpoken(raw?.['facts'],transcript);
  if(facts){
   // A weight is dated only when the caregiver said when it was measured, and never before birth or in the future.
   const age=facts.weightDate&&typeof p['dob']==='string'?ageInDays(p['dob'],facts.weightDate):NaN;if(!Number.isFinite(age)||age<0||(facts.weightDate??'')>indiaDate(Date.now()))facts.weightDate=null;
@@ -478,12 +478,13 @@ export const createStaff=createServerFn({method:'POST'}).inputValidator(z.object
 /** Checks what the caregiver has said so far against the fixed Priority rules. The model only extracts stated facts. */
 export async function screenSvaraLines(transcript:{role:string;content:string}[],plan:unknown):Promise<string[]>{
  if(!transcript.some(l=>l.role==='user'&&l.content.trim()))return [];
- const {sarvamChat,parseJsonObject}=await import('./sarvam.server');const {FACTS_PROMPT,normalizeFacts}=await import('./triage-rules');const {babyDay}=await import('./day-protocol');const {indiaDate}=await import('./growth-data');
- const p=((plan??{}) as Record<string,unknown>);
+ const {sarvamChat,parseJsonObject}=await import('./sarvam.server');const {FACTS_PROMPT,factsWithSpoken}=await import('./triage-rules');const {babyDay}=await import('./day-protocol');const {indiaDate}=await import('./growth-data');
+ const p=((plan??{}) as Record<string,unknown>);const day=typeof p['dob']==='string'&&p['dob']?babyDay(p['dob']):2;
+ // Words that are an emergency on their own ("not able to breathe", "I need urgent help") are answered at once, without waiting for the model.
+ const spoken=urgentReasons(factsWithSpoken(null,transcript),day);if(spoken.length)return spoken;
  const out=await sarvamChat([{role:'system',content:'You read a newborn home check-in transcript that may still be in progress, in any Indian language. Use ONLY what the caregiver (role user) said; a question from the assistant is never a fact, and a plain "yes" counts only for the exact thing asked in the question just before it. Do not diagnose or judge urgency. '+FACTS_PROMPT+' Reply JSON only: {"facts":{"temperatureC":number|null,"feeds24h":number|null,"wetDiapers24h":number|null,"weightKg":number|null,"weightDate":string|null,"signs":{[key]:"yes"|"no"|"unknown"},"vaccination":{"birth":string,"sixWeek":string}}}.'},{role:'user',content:JSON.stringify({today:indiaDate(Date.now()),transcript}).slice(0,12000)}],{maxTokens:900});
  const raw=parseJsonObject(out) as Record<string,unknown>|null;
- const day=typeof p['dob']==='string'&&p['dob']?babyDay(p['dob']):2;
- return urgentReasons(normalizeFacts(raw?.['facts']??raw),day);
+ return urgentReasons(factsWithSpoken(raw?.['facts']??raw,transcript),day);
 }
 
 /** Sends the Health Card to the nurse without the caregiver's approval. Callers must already hold a server-found

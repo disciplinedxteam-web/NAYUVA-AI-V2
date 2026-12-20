@@ -10,6 +10,7 @@ export const SIGNS = {
   chestIndrawing: 'chest sinking inward beneath the ribs when breathing',
   grunting: 'grunting sounds while breathing',
   breathingPauses: 'episodes of stopped breathing',
+  cannotBreathe: 'not able to breathe, struggling, gasping or choking for breath, or any severe difficulty breathing',
   blueLips: 'blue lips or tongue',
   fastBreathing: 'unusually fast breathing',
   stoppedFeeding: 'stopped feeding completely or cannot feed at all',
@@ -36,6 +37,7 @@ export const SIGNS = {
   cordRednessSpreading: 'cord redness spreading to the surrounding skin',
   cordPus: 'pus from the cord area',
   substanceOnCord: 'ointment or another substance applied to the cord',
+  urgentHelp: 'the caregiver says this is an emergency or asks for urgent or immediate help for the baby',
 } as const;
 export type Sign = keyof typeof SIGNS;
 export type Facts = {
@@ -64,6 +66,33 @@ export function normalizeFacts(raw: unknown): Facts | null {
   const f: Facts = { temperatureC: celsius(o['temperatureC'] ?? o['temperature']), feeds24h: count(o['feeds24h']), wetDiapers24h: count(o['wetDiapers24h']), weightKg: kilograms(o['weightKg'] ?? o['weight']), weightDate: date, signs, vaccination: { birth: tri(v['birth']), sixWeek: tri(v['sixWeek']) } };
   const usable = [f.temperatureC, f.feeds24h, f.wetDiapers24h, f.weightKg].some((n) => n !== null) || [...Object.values(f.signs), f.vaccination.birth, f.vaccination.sixWeek].some((t) => t !== 'unknown');
   return usable ? f : null;
+}
+
+/** Plain words that always count, whatever the extractor makes of them. Fixed patterns, no model: a caregiver who says
+ * the baby cannot breathe or asks for urgent help must never depend on a model reading the sentence the right way. */
+const SPOKEN: [Sign, RegExp][] = [
+  ['cannotBreathe', /\b(?:not able|unable|can ?not|can'?t|could ?n[o']?t|struggl\w+|hard|difficult\w*|trouble|problems?)\b[^.?!\n]{0,24}\bbreath|\b(?:not|isn'?t|no longer) breathing\b(?! (?:fast|quick|heav|hard|loud|nois))|\b(?:choking|gasping|suffocat\w+)\b/i],
+  ['breathingPauses', /\b(?:stopped|stops|stop) breathing\b/i],
+  ['urgentHelp', /\b(?:urgent|emergency|immediate)\b[^.?!\n]{0,24}\bhelp\b|\bhelp\b[^.?!\n]{0,24}\b(?:urgent\w*|immediately|right now|emergency)\b|\b(?:it'?s|it is|this is) (?:an )?emergency\b/i],
+];
+const DENIED = /\b(?:no|without|never|any|not having|doesn'?t have|does not have)\s+(?:\w+\s+){0,2}(?:trouble|difficult\w*|problems?|issues?|emergency)\b|\bnot (?:an emergency|urgent|struggling|choking|gasping)\b/i;
+/** Danger signs stated outright in the caregiver's own sentences. Sentences that deny a problem are skipped. */
+export function spokenSigns(lines: { role: string; content: string }[]): Partial<Record<Sign, 'yes'>> {
+  const found: Partial<Record<Sign, 'yes'>> = {};
+  for (const line of lines) {
+    if (line.role !== 'user') continue;
+    for (const sentence of line.content.split(/[.?!\n]+/)) {
+      if (DENIED.test(sentence)) continue;
+      for (const [sign, pattern] of SPOKEN) if (pattern.test(sentence)) found[sign] = 'yes';
+    }
+  }
+  return found;
+}
+/** The extractor's facts with the plainly spoken danger signs added; a spoken sign is never downgraded by the model. */
+export function factsWithSpoken(raw: unknown, lines: { role: string; content: string }[]): Facts | null {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const signs = (o['signs'] && typeof o['signs'] === 'object' ? o['signs'] : {}) as Record<string, unknown>;
+  return normalizeFacts({ ...o, signs: { ...signs, ...spokenSigns(lines) } });
 }
 
 type Level = Exclude<CardPriority, 'Routine'>;
@@ -98,6 +127,7 @@ export const TRIAGE_RULES: TriageRule[] = [
   rule('chest-indrawing', 'Breathing and colour', P, 'Chest sinking in beneath the ribs', yes('chestIndrawing')),
   rule('grunting', 'Breathing and colour', P, 'Grunting while breathing', yes('grunting')),
   rule('breathing-pauses', 'Breathing and colour', P, 'Episodes of stopped breathing', yes('breathingPauses')),
+  rule('cannot-breathe', 'Breathing and colour', P, 'Not able to breathe or struggling to breathe', yes('cannotBreathe')),
   rule('blue-lips', 'Breathing and colour', P, 'Blue lips or tongue', yes('blueLips')),
   rule('fast-breathing', 'Breathing and colour', P, 'Unusually fast breathing', yes('fastBreathing')),
   rule('pale', 'Breathing and colour', R, 'Unusually pale appearance', yes('pale')),
@@ -113,6 +143,8 @@ export const TRIAGE_RULES: TriageRule[] = [
   rule('sleepy', 'Alertness and movement', R, 'Unusually sleepy', yes('unusuallySleepy')),
   rule('floppy', 'Alertness and movement', R, 'Body feels unusually floppy', yes('floppy')),
   rule('hoarse-cry', 'Alertness and movement', R, 'Hoarse cry', yes('hoarseCry')),
+  // The caregiver's own alarm: someone who says it is an emergency is never asked to wait for a review.
+  rule('urgent-help', 'Caregiver concerns', P, 'Caregiver asked for urgent help', yes('urgentHelp')),
   // Umbilical cord
   rule('cord-spreading', 'Umbilical cord', P, 'Cord redness spreading to the skin', yes('cordRednessSpreading')),
   rule('cord-pus', 'Umbilical cord', R, 'Pus from the cord area', yes('cordPus')),
