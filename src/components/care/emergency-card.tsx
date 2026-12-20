@@ -61,7 +61,7 @@ export function EmergencyCard({ babyName, reasons, sent, settings, speak, langua
       <span className="urgent-siren" aria-hidden="true"><Siren /></span>
       <span className="urgent-eyebrow">Urgent</span>
       <h1 id="urgent-title" className="urgent-title">Please take {first} to a hospital now</h1>
-      <p id="urgent-say" className="urgent-say">What you told Svara needs to be seen by a doctor urgently, so the check-in was ended here.</p>
+      <p id="urgent-say" className="urgent-say">Please do not worry, we are here to help. Svara is finding the nearest hospital for you, and your care team has been informed.</p>
       {reasons.length > 0 && <ul className="urgent-reasons" aria-label="What Svara noted">{reasons.slice(0, 4).map((r) => <li key={r}>{r}</li>)}</ul>}
       {speak && <button type="button" className="urgent-voice" onClick={() => (talking ? stop() : void talk())} aria-pressed={talking}>{talking ? <span className="sutra-listen-bars" aria-hidden="true"><i /><i /><i /></span> : <Volume2 aria-hidden="true" />}{talking ? 'Svara is speaking' : 'Hear Svara again'}</button>}
     </header>

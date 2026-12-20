@@ -27,7 +27,7 @@ export const Route = createFileRoute('/api/public/sarvam-observations')({
         if (!s || s.status === 'submitted' || Date.now() - new Date(s.created_at).getTime() > 2 * 86400000) return Response.json({ saved: false, error: 'check-in not found' }, { status: 404 });
         // A tool call proves the caregiver answered: show the live state on screen.
         await db.from('checkin_sessions').update({ call_status: 'in_progress' }).eq('id', s.id).in('call_status', ['initiating', 'call_placed']);
-        const { CONCERN_QUESTION_ID, calmToolNote, emergencyFlag, emergencyToolNote, storedEmergency } = await import('@/lib/emergency');
+        const { CONCERN_QUESTION_ID, calmToolNote, emergencyFlag, emergencyMessage, emergencyToolNote, storedEmergency } = await import('@/lib/emergency');
         const { data: q } = await db.from('question_bank').select('topic').eq('id', r.data.question_id).maybeSingle();
         // A worry the caregiver raised on their own, outside the day's questions: always checked, and each one is kept.
         const concern = r.data.question_id === CONCERN_QUESTION_ID;
@@ -55,7 +55,8 @@ export const Route = createFileRoute('/api/public/sarvam-observations')({
               await db.from('checkin_sessions').update({ summary: summary as never }).eq('id', s.id);
               // The nurse is alerted now, from the answers given so far, without waiting for the call to end.
               await sendEmergencyCard(db, { ...full, summary }, lines, reasons, null, true);
-              return Response.json({ saved: true, status: 'saved', emergency: true, end_call: true, urgency_note: emergencyToolNote('') });
+              // No name in this reply: the tool is reachable with only the check-in id.
+              return Response.json({ saved: true, status: 'saved', emergency: true, end_call: true, say_to_caregiver: emergencyMessage('', 'phone'), urgency_note: emergencyToolNote('') });
             }
           }
         } catch (e) { console.error('emergency check failed', e instanceof Error ? e.message : 'unknown'); }

@@ -9,7 +9,7 @@ import { as, call, modelSays, openHospital, refusal, sarvam, table } from './hel
 import * as care from '@/lib/care.functions';
 import { emptyPlan } from '@/lib/care-domain';
 import { indiaDate } from '@/lib/growth-data';
-import { answerTopics, emergencyMessage, emergencyToolNote, isEmergencyCard, storedEmergency, urgentReasons } from '@/lib/emergency';
+import { answerTopics, CONCERN_RULE, emergencyMessage, emergencyToolNote, isEmergencyCard, storedEmergency, urgentReasons } from '@/lib/emergency';
 import { dialable, directionsLink, distanceKm, distanceLabel, nearestHospitals } from '@/lib/nearest-hospital';
 import { factsWithSpoken, normalizeFacts, spokenSigns } from '@/lib/triage-rules';
 import { staffReminders } from '@/lib/reminders';
@@ -60,8 +60,12 @@ describe('emergency rules', () => {
   });
   it('tells the family to go to a hospital without diagnosing', () => {
     const web = emergencyMessage('Ananya Iyer', 'web'), phone = emergencyMessage('', 'phone');
-    expect(web).toContain('take Ananya to a hospital now'); expect(web).toContain('alerted your care team'); expect(web).toContain('nearest hospital');
-    expect(phone).toContain('your baby'); expect(phone).toContain('1 0 8');
+    // Comfort first, then: Svara finds the hospital for them and the care team is told.
+    expect(web).toMatch(/^Please do not worry, I am here to help you\./); expect(web).toContain('Ananya needs to be seen by a doctor right away');
+    expect(web).toContain('I am finding the nearest hospital for you'); expect(web).toContain('informed your care team');
+    expect(phone).toContain('Your baby'); expect(phone).toContain('1 0 8'); expect(phone).toContain('I am finding the nearest hospital for you');
+    expect(web + phone).not.toMatch(/find (a|the nearest) hospital yourself|contact your doctor|cannot give medical advice/i);
+    for (const told of [CONCERN_RULE, emergencyToolNote('')]) expect(told).toMatch(/never tell the caregiver to find a hospital|do not tell them to find a hospital/i);
     expect(web + phone).not.toMatch(/diagnos|infection|seizure|disease|critical/i);
     expect(emergencyToolNote('')).toMatch(/^URGENT\..*end the call immediately/);
   });
@@ -171,7 +175,7 @@ describe('phone check-in', () => {
     // "Stopped breathing" is one of the plainly spoken signs, so the fixed words decide without the model.
     const r = await (await post(Observations, { check_in_id: sessionId, question_id: 'danger-detail', answer: 'She stopped breathing for a few seconds twice today', topic: 'Safety check' })).json();
     expect(r).toMatchObject({ saved: true, emergency: true, end_call: true });
-    expect(r.urgency_note).toContain('URGENT'); expect(r.urgency_note).toContain('1 0 8'); expect(r.urgency_note).not.toContain('Ananya');
+    expect(r.urgency_note).toContain('URGENT'); expect(r.say_to_caregiver).toMatch(/^Please do not worry, I am here to help you\..*I am finding the nearest hospital for you/); expect(r.urgency_note).toContain('1 0 8'); expect(r.urgency_note).not.toContain('Ananya');
     expect(table('health_cards')).toEqual([expect.objectContaining({ priority: 'Priority Review', triage_status: 'pending', scoring_result: expect.objectContaining({ emergency: true }) })]);
     expect(String(table('health_cards')[0]!['summary_text'])).toContain('stopped breathing');
     // The family's screen switches to the emergency card while the call is still connected.
@@ -196,7 +200,7 @@ describe('phone check-in', () => {
     modelSays(facts({ convulsions: 'yes' }));
     const r = await (await post(Observations, { check_in_id: id, question_id: 'urgent_concern', answer: 'Body jerking' })).json();
     expect(r).toMatchObject({ emergency: true, end_call: true });
-    expect(r.urgency_note).toContain('nearest hospital'); expect(r.urgency_note).toContain('alerted your care team');
+    expect(r.urgency_note).toContain('nearest hospital'); expect(r.urgency_note).toContain('informed your care team');
     // Both things the caregiver said reach the nurse, on a Priority card nobody had to approve.
     expect(table('caregiver_responses').map((a) => a['original_text'])).toEqual(['He sneezes Body jerking']);
     expect(table('health_cards')).toEqual([expect.objectContaining({ priority: 'Priority Review', triage_status: 'pending', scoring_result: expect.objectContaining({ emergency: true }) })]);
