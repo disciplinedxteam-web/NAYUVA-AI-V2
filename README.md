@@ -69,7 +69,7 @@ Both install everything themselves. `./start.sh` creates `.env.local` from `.env
 | | No keys (fresh clone) | With the two keys in `.env.local` |
 |---|---|---|
 | All 278 automated tests, coverage, end-to-end test | ✅ | ✅ |
-| Website and sign-in page open | ✅ | ✅ |
+| Website pages open | ✅ | ✅ |
 | Sign-in, dashboards, saved data | ❌ | ✅ |
 | Svara voice, Lekha drafts, Sutra answers, read aloud | ❌ | ✅ |
 
