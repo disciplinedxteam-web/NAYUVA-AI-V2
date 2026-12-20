@@ -9,7 +9,7 @@ const handler = (Route as unknown as { server: { handlers: { POST: (args: { requ
 async function callback(status = 'completed', token = 'test-signature') {
   return handler({ request: new Request(`http://localhost/api/public/sarvam-webhook?token=${token}`, { method: 'POST', body: JSON.stringify({ attempt_id: 'synthetic-attempt', status, interaction_transcript: [{ role: 'user', text: 'Four feeds' }, { role: 'user', text: 'Six nappies' }] }) }) });
 }
-describe('phone webhook never auto-delivers', () => {
+describe('phone webhook keeps an ordinary draft for the family to review', () => {
   beforeEach(() => {
     vi.stubEnv('SARVAM_API_KEY', 'synthetic-test-key'); vi.clearAllMocks(); mocks.updates = [];
     mocks.session = { id: 'synthetic-session', baby_id: 'synthetic-baby', status: 'in_progress', plan_snapshot: {} };

@@ -4,12 +4,13 @@
 import { scheduleHours, type CarePlan } from './care-domain';
 import { scheduledWindow } from './taal-domain';
 import { doctorQueue } from './staff-domain';
+import { isEmergencyCard } from './emergency';
 
 export type ReminderTone = 'missed' | 'due' | 'info';
 export type Reminder = { id: string; tone: ReminderTone; title: string; text: string; when: string; section: 'svara' | 'milan' | 'taal' | 'updates' };
 type Plan = Pick<CarePlan, 'frequency' | 'customInterval' | 'checkinTime'>;
 export type ReminderBaby = { id: string; baby_name: string; caregiver_name: string; plan: unknown; updated_at: string };
-export type ReminderCard = { id: string; baby_id: string; created_at: string; scheduled_for: string | null; priority?: string; awaiting?: boolean };
+export type ReminderCard = { id: string; baby_id: string; created_at: string; scheduled_for: string | null; priority?: string; awaiting?: boolean; scoring_result?: unknown };
 export type ReminderAppointment = { id: string; baby_id: string; starts_at: string; ends_at: string | null; status: string; reason: string; location: unknown };
 
 const HOUR = 3600000, DAY = 24 * HOUR;
@@ -81,6 +82,8 @@ export function staffReminders(input: { babies: readonly ReminderBaby[]; cards: 
     const last = missed.at(-1);
     if (last) out.push({ id: `staff-checkin-${baby.id}-${last.slot}`, tone: 'missed', section: 'taal', when: new Date(last.slot).toISOString(), title: `${missed.length} missed check-in${missed.length === 1 ? '' : 's'} · ${baby.baby_name}`, text: `${baby.caregiver_name} has not completed the check-in${missed.length === 1 ? '' : 's'} due on ${missed.map((s) => dayLabel(s.slot)).join(', ')}.` });
     for (const a of appointments) if (a.baby_id === baby.id) out.push(...appointmentReminders(a, baby, now, 'staff', ''));
+    // An emergency Svara ended early reaches the nurse's bell as soon as it is sent.
+    if (role === 'nurse') for (const c of cards) if (c.baby_id === baby.id && c.awaiting && isEmergencyCard(c.scoring_result)) out.push({ id: `urgent-${c.id}`, tone: 'missed', section: 'updates', when: c.created_at, title: `Urgent check-in · ${baby.baby_name}`, text: `Svara ended the check-in early because ${baby.caregiver_name} reported a danger sign, and told the family to go to a hospital. The Health Card is waiting for you.` });
     if (role === 'doctor') for (const c of cards) if (c.baby_id === baby.id && c.awaiting) out.push({ id: `escalation-${c.id}`, tone: c.priority === 'Priority Review' ? 'missed' : 'due', section: 'updates', when: c.created_at, title: `Escalated check-in · ${baby.baby_name}`, text: `A nurse escalated a ${doctorQueue(c.priority ?? '')} check-in from ${dayLabel(Date.parse(c.created_at))}. It is waiting for your review.` });
   }
   return sorted(out);

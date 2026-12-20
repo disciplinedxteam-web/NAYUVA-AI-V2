@@ -33,6 +33,28 @@ export const Route = createFileRoute('/api/public/sarvam-observations')({
         await db.from('caregiver_responses').delete().eq('session_id', s.id).eq('question_id', r.data.question_id);
         const { error } = await db.from('caregiver_responses').insert({ session_id: s.id, baby_id: s.baby_id, question_id: r.data.question_id, topic, original_text: r.data.answer, confirmation_status: 'confirmed_in_call' });
         if (error) return Response.json({ saved: false, error: 'could not save' }, { status: 500 });
+        // Emergency check on everything answered so far. It is capped so a slow check never stalls the call;
+        // the finished call is checked against the same rules again.
+        try {
+          const { screenSvaraLines, sendEmergencyCard } = await import('@/lib/care.functions');
+          const { emergencyFlag, emergencyToolNote, storedEmergency } = await import('@/lib/emergency');
+          const { data: full } = await db.from('checkin_sessions').select('id,baby_id,plan_snapshot,summary').eq('id', s.id).maybeSingle();
+          const { data: said } = await db.from('caregiver_responses').select('topic,question_id,original_text').eq('session_id', s.id).order('created_at');
+          const lines = (said ?? []).filter((a) => a.original_text).flatMap((a) => [{ role: 'bot', content: `[${a.topic}]` }, { role: 'user', content: String(a.original_text) }]);
+          // A bare yes or no carries nothing to check, so it is not worth a pause in the call.
+          const worthChecking = /\d/.test(r.data.answer) || r.data.answer.split(/\s+/).length >= 3;
+          if (full && lines.length && (worthChecking || storedEmergency(full.summary).length)) {
+            let reasons = storedEmergency(full.summary);
+            if (!reasons.length) reasons = await Promise.race([screenSvaraLines(lines, full.plan_snapshot), new Promise<string[]>((done) => setTimeout(() => done([]), 3500))]);
+            if (reasons.length) {
+              const summary = { ...((full.summary ?? {}) as Record<string, unknown>), emergency: emergencyFlag(reasons) };
+              await db.from('checkin_sessions').update({ summary: summary as never }).eq('id', s.id);
+              // The nurse is alerted now, from the answers given so far, without waiting for the call to end.
+              await sendEmergencyCard(db, { ...full, summary }, lines, reasons, null, true);
+              return Response.json({ saved: true, status: 'saved', emergency: true, end_call: true, urgency_note: emergencyToolNote('') });
+            }
+          }
+        } catch (e) { console.error('emergency check failed', e instanceof Error ? e.message : 'unknown'); }
         return Response.json({ saved: true, status: 'saved', urgency_note: 'Saved for care team review. If the caregiver describes an emergency, tell them to call emergency services or the care team now.' });
       },
     },

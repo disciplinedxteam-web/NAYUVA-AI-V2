@@ -50,9 +50,12 @@ export const Route = createFileRoute('/api/public/sarvam-webhook')({
         const confirmed = (answers ?? []).filter((a) => a.original_text);
         const { isConversationComplete } = await import('@/lib/svara-agent-contract');
         // Same rule as the website: a call that ends too early never becomes a card.
-        const hasCaregiver = confirmed.length >= 2 || isConversationComplete(lines);
+        const { storedEmergency, URGENT } = await import('@/lib/emergency');
+        // An emergency found during the call sends the card however short the call was.
+        const flagged = storedEmergency(s.summary);
+        const hasCaregiver = flagged.length > 0 || confirmed.length >= 2 || isConversationComplete(lines);
         const evidence = lines.some((l) => l.role === 'user') ? lines : confirmed.flatMap((a) => [{ role: 'bot', content: `[${a.topic}]` }, { role: 'user', content: String(a.original_text) }]);
-        const summaryJson = { provider_status: p.status ?? null, duration_seconds: p.duration ?? null, final_agent_variables: (p.final_agent_variables ?? null) as Json, received_at: new Date().toISOString() };
+        const summaryJson = { provider_status: p.status ?? null, duration_seconds: p.duration ?? null, final_agent_variables: (p.final_agent_variables ?? null) as Json, received_at: new Date().toISOString(), ...(flagged.length ? { emergency: ((s.summary ?? {}) as Record<string, Json>)['emergency'] ?? null } : {}) };
         await db.from('checkin_sessions').update({
           call_status: status === 'completed' && !hasCaregiver ? 'completed_no_transcript' : status,
           failure_code: status === 'completed' ? (hasCaregiver ? null : 'no_caregiver_transcript') : (p.status ?? 'unknown'),
@@ -80,6 +83,14 @@ export const Route = createFileRoute('/api/public/sarvam-webhook')({
           if (!items.length) { await db.from('checkin_sessions').update({ failure_code: 'summary_unavailable' }).eq('id', s.id); return Response.json({ ok: true, draft: false }); }
           const card = normalizeCard({ topics: items.map((a) => ({ title: a.topic, finding: String(a.original_text).split(/\s+/).slice(0, 6).join(' '), status: 'Not discussed', quote: a.original_text })), priority: 'Review Needed', priorityReason: 'Automatic summary unavailable; please review' });
           draft = { summary: JSON.stringify(card), card, source: 'confirmed_answers_fallback' };
+        }
+        // A Priority finding never waits for the caregiver: the card goes straight to the nurse.
+        const drafted = (draft['card'] ?? null) as import('@/lib/care-card').CareCard | null;
+        if (flagged.length || drafted?.priority === URGENT) {
+          const { sendEmergencyCard } = await import('@/lib/care.functions');
+          const reasons = flagged.length ? flagged : drafted?.rules?.length ? drafted.rules : ['Urgent danger sign reported'];
+          await sendEmergencyCard(db, { id: s.id, baby_id: s.baby_id, plan_snapshot: s.plan_snapshot, summary: { ...summaryJson, emergency: { reasons, at: new Date().toISOString() } } }, evidence, reasons, drafted);
+          return Response.json({ ok: true, draft: true, submitted: true, emergency: true });
         }
         await db.from('checkin_sessions').update({ status: 'awaiting_confirmation', summary: { ...summaryJson, ...draft } as Json }).eq('id', s.id).neq('status', 'submitted');
         // Delivery is exclusively the caregiver's existing Approve & Send action.

@@ -58,7 +58,7 @@ export function isRepeat(lines: Line[], content: string) { const n = norm(conten
 function findLast<T>(a: T[], f: (x: T) => boolean) { for (let i = a.length - 1; i >= 0; i--) { const item = a[i]; if (item !== undefined && f(item)) return i; } return -1; }
 
 /** Full-screen live Svara conversation via the Sarvam Web SDK. The key stays on the server proxy (/api/sarvam/). */
-function SvaraLiveInner({ profileId, context, babyName, onTranscript, onEnded, onCancel }: { profileId: string; context: Record<string, string>; babyName: string; onTranscript: (lines: Line[]) => void; onEnded: () => void; onCancel: () => void }) {
+function SvaraLiveInner({ profileId, context, babyName, onTranscript, onEnded, onCancel, screen, onEmergency }: { profileId: string; context: Record<string, string>; babyName: string; onTranscript: (lines: Line[]) => void; onEnded: () => void; onCancel: () => void; /** Safety check run after each answer; returns the urgent findings, if any. */ screen?: (lines: Line[]) => Promise<string[]>; onEmergency?: (reasons: string[]) => void }) {
   const [state, setState] = useState('CONNECTING');
   const [lines, setLines] = useState<Line[]>([]);
   const [error, setError] = useState('');
@@ -73,6 +73,27 @@ function SvaraLiveInner({ profileId, context, babyName, onTranscript, onEnded, o
   const logRef = useRef<HTMLDivElement>(null);
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' }); }, [lines]);
   useEffect(() => { latestLines.current = lines; if (lines.length) onTranscript(lines.filter((l) => l.content).map(({ role, content }) => ({ role, content }))); }, [lines, onTranscript]);
+
+  // After each finished answer the server checks what was said against the fixed Priority rules. An urgent finding
+  // ends the conversation here; the emergency screen takes over and speaks Svara's message.
+  const screened = useRef(''), screening = useRef(false);
+  const [recheck, setRecheck] = useState(0);
+  useEffect(() => {
+    if (!screen || !onEmergency || ended.current) return;
+    const said = lines.filter((l) => l.role === 'user' && !l.live && l.content.trim());
+    const signature = said.map((l) => l.content).join('|');
+    if (!said.length || signature === screened.current) return;
+    const t = setTimeout(() => {
+      if (screening.current || ended.current) return;
+      screening.current = true; screened.current = signature;
+      const settled = latestLines.current.filter((l) => l.content.trim()).map(({ role, content }) => ({ role, content }));
+      screen(settled).then((reasons) => {
+        if (!reasons.length || ended.current) return;
+        ended.current = true; onTranscript(settled); void agent.current?.stop(); agent.current = null; onEmergency(reasons);
+      }).catch(() => { /* a failed check never interrupts the conversation */ }).finally(() => { screening.current = false; setRecheck((n) => n + 1); });
+    }, 600);
+    return () => clearTimeout(t);
+  }, [lines, recheck, screen, onEmergency, onTranscript]);
 
   // Only a genuinely completed conversation becomes a card; anything else restarts fresh.
   function finish() { if (ended.current) return; ended.current = true; const settled = latestLines.current.map((l) => ({ ...l, live: false, pending: false })); latestLines.current = settled; setLines(settled); onTranscript(settled.filter(l => l.content)); void agent.current?.stop(); agent.current = null; setMuted(false); setHeld(false); if (isConversationComplete(latestLines.current)) onEnded(); else onCancel(); }

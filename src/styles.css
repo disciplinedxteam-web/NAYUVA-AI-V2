@@ -3359,3 +3359,61 @@ a.chat-picker-item { text-decoration:none; color:inherit; }
 @media (max-width:760px) { .report-donut { grid-template-columns:minmax(0,1fr); justify-items:center; } .report-donut ul { width:100%; } }
 /* Read aloud button in document toolbars */
 .doc-toolbar .doc-tool-group > button.doc-read.is-on:not(.doc-edit-btn):not(.doc-approve-btn) { background:var(--primary); color:var(--primary-foreground); }
+
+/* Svara emergency screen: shown when a check-in ends on a Priority danger sign. */
+.urgent { width: min(100%, 620px); margin: 0 auto; padding: 8px 0 32px; display: flex; flex-direction: column; gap: 14px; animation: completionIn .45s cubic-bezier(.2,.8,.2,1); }
+.urgent-head { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; padding: 26px 22px 22px; border-radius: 24px; border: 1px solid color-mix(in oklab, var(--destructive) 26%, var(--border)); background: linear-gradient(160deg, color-mix(in oklab, var(--destructive) 11%, var(--card)), color-mix(in oklab, var(--primary) 8%, var(--card))); backdrop-filter: blur(18px); box-shadow: 0 26px 60px -36px color-mix(in oklab, var(--destructive) 70%, transparent); }
+.urgent-siren { position: relative; width: 60px; height: 60px; border-radius: 999px; display: grid; place-items: center; color: var(--destructive-foreground); background: linear-gradient(135deg, var(--destructive), var(--primary-deep)); animation: emergency-blink 1.4s ease-in-out infinite; }
+.urgent-siren svg { width: 28px; height: 28px; }
+.urgent-eyebrow { font-size: 11px; font-weight: 750; letter-spacing: .16em; text-transform: uppercase; color: var(--destructive); }
+.urgent-title { margin: 0; font-size: clamp(23px, 3.4vw, 31px); line-height: 1.15; font-weight: 760; letter-spacing: -.02em; color: var(--foreground); text-wrap: balance; }
+.urgent-say { margin: 0; max-width: 44ch; font-size: 14.5px; line-height: 1.55; color: var(--muted-foreground); }
+.urgent-reasons { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+.urgent-reasons li { padding: 5px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 650; color: var(--destructive); background: color-mix(in oklab, var(--destructive) 9%, transparent); border: 1px solid color-mix(in oklab, var(--destructive) 20%, transparent); }
+.urgent-voice { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--primary-deep); font-size: 13px; font-weight: 650; cursor: pointer; }
+.urgent-voice svg { width: 15px; height: 15px; }
+.urgent-card { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px 20px; border-radius: 20px; background: var(--card); border: 1px solid var(--border); backdrop-filter: blur(18px); box-shadow: 0 22px 50px -36px color-mix(in oklab, var(--primary-deep) 60%, transparent); }
+.urgent-card h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--primary-deep); }
+.urgent-card h2 svg { width: 15px; height: 15px; }
+.urgent-nearest { border-color: color-mix(in oklab, var(--destructive) 24%, var(--border)); }
+.urgent-place { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.urgent-place > strong { font-size: 20px; line-height: 1.25; font-weight: 720; color: var(--foreground); overflow-wrap: anywhere; }
+.urgent-own .urgent-place > strong { font-size: 16px; }
+.urgent-place > span { font-size: 13.5px; line-height: 1.5; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.urgent-place b { color: var(--destructive); font-weight: 700; }
+.urgent-place i { font-style: normal; }
+.urgent-phone { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; color: var(--foreground) !important; }
+.urgent-phone svg { width: 14px; height: 14px; }
+.urgent-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.urgent-actions a { width: 100%; }
+.urgent-go { background: linear-gradient(135deg, var(--destructive), var(--primary-deep)); color: var(--destructive-foreground); }
+.urgent-finding { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 14px; border-radius: 14px; background: color-mix(in oklab, var(--primary) 6%, transparent); }
+.urgent-finding > svg { width: 22px; height: 22px; color: var(--primary-deep); }
+.urgent-finding div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.urgent-finding strong { font-size: 14.5px; color: var(--foreground); }
+.urgent-finding span { font-size: 13px; line-height: 1.45; color: var(--muted-foreground); }
+.urgent-others { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
+.urgent-others li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid color-mix(in oklab, var(--border) 70%, transparent); }
+.urgent-others li:last-child { border-bottom: 0; padding-bottom: 0; }
+.urgent-others li > div:first-child { display: flex; flex-direction: column; min-width: 0; }
+.urgent-others strong { font-size: 14px; font-weight: 650; color: var(--foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.urgent-others span { font-size: 12.5px; color: var(--muted-foreground); }
+.urgent-mini { display: flex; gap: 6px; }
+.urgent-mini a { width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center; color: var(--primary-deep); background: color-mix(in oklab, var(--primary) 10%, transparent); }
+.urgent-mini svg { width: 16px; height: 16px; }
+.urgent-ambulance { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 16px 20px; border-radius: 20px; color: var(--destructive-foreground); background: linear-gradient(135deg, var(--destructive), var(--primary-deep)); box-shadow: 0 20px 40px -24px color-mix(in oklab, var(--destructive) 80%, transparent); }
+.urgent-ambulance > svg { width: 26px; height: 26px; }
+.urgent-ambulance > svg:last-child { width: 20px; height: 20px; }
+.urgent-ambulance span { display: flex; flex-direction: column; }
+.urgent-ambulance strong { font-size: 16px; font-weight: 720; }
+.urgent-ambulance small { font-size: 13px; opacity: .9; }
+.urgent-team { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0; padding: 12px 16px; border-radius: 14px; font-size: 13.5px; line-height: 1.45; font-weight: 600; color: var(--primary-deep); background: color-mix(in oklab, var(--primary) 8%, transparent); border: 1px solid var(--border); }
+.urgent-team > svg { width: 17px; height: 17px; flex: none; }
+.urgent-team span { flex: 1; min-width: 12ch; }
+.urgent-team.is-sent { color: oklch(0.42 0.1 155); background: color-mix(in oklab, oklch(0.7 0.14 155) 12%, transparent); border-color: color-mix(in oklab, oklch(0.7 0.14 155) 30%, transparent); }
+.urgent-team.is-failed { color: var(--destructive); background: color-mix(in oklab, var(--destructive) 8%, transparent); border-color: color-mix(in oklab, var(--destructive) 26%, transparent); }
+.urgent-note, .urgent-muted { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted-foreground); text-align: center; }
+.urgent-muted { text-align: left; }
+.ticket-tag.s-urgent { background: color-mix(in oklab, var(--destructive) 9%, var(--card)); }
+.ticket-tag.s-urgent .ticket-tag-label { color: var(--destructive); }
+@media (prefers-reduced-motion: reduce) { .urgent, .urgent-siren { animation: none; } }

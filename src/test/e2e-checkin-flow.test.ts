@@ -83,10 +83,10 @@ describe('main user flow: a home check-in travels from the family to the doctor'
     expect(sarvam.calls).toHaveLength(0);
   });
 
-  it('5. the finished conversation becomes a draft whose category comes from the fixed rules, not the model', async () => {
+  it('5. the category comes from the fixed rules, not the model, and a Priority check-in goes to the nurse at once', async () => {
     await call(care.saveSvaraTranscript, { sessionId: state.sessionId, lines: conversation });
     modelSays(modelDraft);
-    const draft = await call<{ summary: string; card: { priority: string; rules?: string[] } }>(care.summarizeSvaraSession, { sessionId: state.sessionId });
+    const draft = await call<{ summary: string; emergency: boolean; card: { priority: string; rules?: string[] } }>(care.summarizeSvaraSession, { sessionId: state.sessionId });
     state.draft = draft.summary;
     expect(draft.card.priority).toBe('Priority Review');
     expect(draft.card.rules).toEqual(expect.arrayContaining(['Temperature above 37.5 °C', 'Fewer than 8 feeds in 24 hours']));
@@ -95,20 +95,21 @@ describe('main user flow: a home check-in travels from the family to the doctor'
     expect(sent).toContain('38.4 degrees');
     expect(sent).not.toContain('9876543210');
     expect(sent).not.toContain(state.email);
-    // Nothing reaches the care team before the family approves.
-    expect(table('health_cards')).toHaveLength(0);
+    // A Priority finding does not wait for the family's approval.
+    expect(draft.emergency).toBe(true);
+    expect(table('health_cards')).toHaveLength(1);
   });
 
-  it('6. the family approves, and the Health Card reaches the care team once', async () => {
-    const sent = await call<{ cardId: string }>(care.confirmSvaraSession, { sessionId: state.sessionId, summary: state.draft });
-    state.cardId = sent.cardId;
-    // A second tap on Send must not create a second card.
+  it('6. the Health Card reaches the care team once, marked as sent automatically', async () => {
+    state.cardId = table('health_cards')[0]!['id'];
+    // Tapping Send afterwards must not create a second card.
     expect((await call<{ cardId: string }>(care.confirmSvaraSession, { sessionId: state.sessionId, summary: state.draft })).cardId).toBe(state.cardId);
     expect(table('health_cards')).toHaveLength(1);
     const card = table('health_cards')[0]!;
     expect(card['priority']).toBe('Priority Review');
     expect(card['observation']).toBe('Clinician attention requested');
     expect(card['triage_status']).toBe('pending');
+    expect(card['scoring_result']).toMatchObject({ emergency: true });
     expect(table('checkin_sessions')[0]?.['status']).toBe('submitted');
   });
 

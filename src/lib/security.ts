@@ -29,6 +29,9 @@ export const LIMITS = {
   calls: { limit: 6, window: 60, block: 30 },
   /** Read aloud: a long document is about twenty short pieces, so a few documents a minute read through. */
   speech: { limit: 80, window: 60, block: 30 },
+  /** The safety check that runs after each answer during a Svara conversation, and the nearest-hospital search. */
+  screening: { limit: 40, window: 60, block: 30 },
+  places: { limit: 10, window: 60, block: 30 },
   /** Requests from the voice agent for one check-in. */
   voiceTool: { limit: 120, window: 60, block: 30 },
   /** The "test the request limit" button on the login page. */

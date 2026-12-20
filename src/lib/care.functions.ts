@@ -6,6 +6,9 @@ import { canStartLekhaMode, lekhaEligible } from './lekha-domain';
 import { canAccessBaby, canManageCarePlan, cardAwaiting, sessionRoleFor, staffRoles, summarizeStaff, triagePatch, type StaffRole } from './staff-domain';
 import { careCardSchema, cardText } from './care-card';
 import { SPEECH_LANGUAGES, needsTranslation } from './read-aloud';
+import { URGENT, answerTopics, emergencyFlag, storedEmergency, urgentReasons } from './emergency';
+import { hospitalQuery, nearestHospitals, placeSearchHospitals, validPoint, type Hospital } from './nearest-hospital';
+import type { CareCard } from './care-card';
 import type { Json } from '@/integrations/supabase/types';
 import { authorized,clinician,audit,auditVisitor,currentSession,deny,forbid,hash,limit,signedIn,tooMany,visitorKey,waitSeconds,workspace,SESSION_COOKIE,SESSION_SECONDS,type Db,type SessionStaff } from './care-session.server';
 import { ensureAccount } from './accounts.server';
@@ -182,14 +185,19 @@ export const saveSvaraPhone=createServerFn({method:'POST'}).inputValidator(z.obj
  return {status:'call_placed',message:'Svara is calling your phone now. Answer to complete your check-in.'};
 });
 export const getSvaraCallStatus=createServerFn({method:'POST'}).inputValidator(z.object({sessionId:z.string().uuid()})).handler(async({data})=>{
- const auth=await authorized('caregiver');const {data:s,error}=await auth.db.from('checkin_sessions').select('call_status,status,failure_code,summary,transcript').eq('id',data.sessionId).eq('baby_id',auth.caregiverProfileId??'').single();check(error);const sm=(s?.summary??{}) as Record<string,unknown>;return {callStatus:s?.call_status??null,status:s?.status??null,failure:s?.failure_code??null,draft:s?.status==='awaiting_confirmation'&&typeof sm['summary']==='string'?sm['summary']:null,transcript:(s?.status==='awaiting_confirmation'?s.transcript:[]) as {role:'user'|'bot';content:string}[]};
+ const auth=await authorized('caregiver');const {data:s,error}=await auth.db.from('checkin_sessions').select('call_status,status,failure_code,summary,transcript').eq('id',data.sessionId).eq('baby_id',auth.caregiverProfileId??'').single();check(error);const sm=(s?.summary??{}) as Record<string,unknown>;return {emergency:storedEmergency(s?.summary),callStatus:s?.call_status??null,status:s?.status??null,failure:s?.failure_code??null,draft:s?.status==='awaiting_confirmation'&&typeof sm['summary']==='string'?sm['summary']:null,transcript:(s?.status==='awaiting_confirmation'?s.transcript:[]) as {role:'user'|'bot';content:string}[]};
 });
 export const summarizeSvaraSession=createServerFn({method:'POST'}).inputValidator(z.object({sessionId:z.string().uuid()})).handler(async({data})=>{
- const auth=await authorized('caregiver');const {data:s,error}=await auth.db.from('checkin_sessions').select('*').eq('id',data.sessionId).eq('baby_id',auth.caregiverProfileId??'').single();check(error);if(!s||s.status==='submitted')throw new Error('Check-in unavailable.');
- const {transcriptSchema}=await import('./svara-session-domain');const transcript=transcriptSchema.parse(s.transcript);if(!transcript.some(l=>l.role==='user'))throw new Error('No caregiver responses were recorded.');
+ const auth=await authorized('caregiver');const {data:s,error}=await auth.db.from('checkin_sessions').select('*').eq('id',data.sessionId).eq('baby_id',auth.caregiverProfileId??'').single();check(error);if(!s||(s.status==='submitted'&&!storedEmergency(s.summary).length))throw new Error('Check-in unavailable.');
+ const {transcriptSchema}=await import('./svara-session-domain');const transcript=transcriptSchema.parse(s.transcript);if(!transcript.some(l=>l.role==='user')&&!storedEmergency(s.summary).length)throw new Error('No caregiver responses were recorded.');
+ // An emergency the server already found on this check-in is sent however the conversation ended.
+ const flagged=storedEmergency(s.summary);if(flagged.length){const sent=await sendEmergencyCard(auth.db,s,transcript,flagged);return {summary:sent.summary,emergency:true as const,reasons:flagged};}
  // Interrupted or abandoned conversations never become a card; the check-in starts again.
  const {isConversationComplete}=await import('./svara-agent-contract');if(s.status==='incomplete'||!isConversationComplete(transcript))throw new Error('This conversation ended before it was complete. Please start the check-in again.');
- const summary=await draftSvaraSummary(transcript,s.plan_snapshot);const scoring={priority:summary.card.priority,reason:summary.card.priorityReason,source:'triage_rules',rules:summary.card.rules??[],note:'Category set by fixed triage rules; the nurse confirms.'};check((await auth.db.from('checkin_sessions').update({summary:{...summary,scoring} as Json,status:'awaiting_confirmation'}).eq('id',s.id)).error);return summary;
+ const summary=await draftSvaraSummary(transcript,s.plan_snapshot);
+ // A Priority finding never waits for the caregiver's approval: the card goes straight to the nurse.
+ if(summary.card.priority===URGENT){const reasons=summary.card.rules?.length?summary.card.rules:[summary.card.priorityReason||'Urgent danger sign reported'];await sendEmergencyCard(auth.db,s,transcript,reasons,summary.card);return {...summary,emergency:true as const,reasons};}
+ const scoring={priority:summary.card.priority,reason:summary.card.priorityReason,source:'triage_rules',rules:summary.card.rules??[],note:'Category set by fixed triage rules; the nurse confirms.'};check((await auth.db.from('checkin_sessions').update({summary:{...summary,scoring} as Json,status:'awaiting_confirmation'}).eq('id',s.id)).error);return {...summary,emergency:false as const,reasons:[] as string[]};
 });
 export const confirmSvaraSession=createServerFn({method:'POST'}).inputValidator(z.object({sessionId:z.string().uuid(),summary:z.string().trim().min(1).max(5000)})).handler(async({data})=>{
  const auth=await authorized('caregiver');const {data:s,error}=await auth.db.from('checkin_sessions').select('*').eq('id',data.sessionId).eq('baby_id',auth.caregiverProfileId??'').single();check(error);if(!s)throw new Error('Check-in unavailable.');
@@ -464,3 +472,85 @@ export const createStaff=createServerFn({method:'POST'}).inputValidator(z.object
  const {data:row,error}=await db.from('clinical_staff').insert({workspace,name,role:data.role,title:data.title,phone:data.phone}).select('id').single();if(error||!row)throw new Error('The staff profile could not be created. Please try again.');
  const email=await ensureAccount(db,{staffId:row.id,doctor:data.role==='doctor'},name);
  await audit(db,staff,'Added a staff member',`Added ${name} (${data.role})`);return {id:row.id,name,email};});
+
+// ---- Svara emergency: a Priority danger sign ends the check-in, alerts the nurse and points the family to a hospital ----
+
+/** Checks what the caregiver has said so far against the fixed Priority rules. The model only extracts stated facts. */
+export async function screenSvaraLines(transcript:{role:string;content:string}[],plan:unknown):Promise<string[]>{
+ if(!transcript.some(l=>l.role==='user'&&l.content.trim()))return [];
+ const {sarvamChat,parseJsonObject}=await import('./sarvam.server');const {FACTS_PROMPT,normalizeFacts}=await import('./triage-rules');const {babyDay}=await import('./day-protocol');const {indiaDate}=await import('./growth-data');
+ const p=((plan??{}) as Record<string,unknown>);
+ const out=await sarvamChat([{role:'system',content:'You read a newborn home check-in transcript that may still be in progress, in any Indian language. Use ONLY what the caregiver (role user) said; a question from the assistant is never a fact, and a plain "yes" counts only for the exact thing asked in the question just before it. Do not diagnose or judge urgency. '+FACTS_PROMPT+' Reply JSON only: {"facts":{"temperatureC":number|null,"feeds24h":number|null,"wetDiapers24h":number|null,"weightKg":number|null,"weightDate":string|null,"signs":{[key]:"yes"|"no"|"unknown"},"vaccination":{"birth":string,"sixWeek":string}}}.'},{role:'user',content:JSON.stringify({today:indiaDate(Date.now()),transcript}).slice(0,12000)}],{maxTokens:900});
+ const raw=parseJsonObject(out) as Record<string,unknown>|null;
+ const day=typeof p['dob']==='string'&&p['dob']?babyDay(p['dob']):2;
+ return urgentReasons(normalizeFacts(raw?.['facts']??raw),day);
+}
+
+/** Sends the Health Card to the nurse without the caregiver's approval. Callers must already hold a server-found
+ * emergency (a saved flag or a Priority draft). `card` is a draft that is already written; `quick` skips the written
+ * summary so the card goes out at once. The card is always Priority and says it was sent automatically. */
+export async function sendEmergencyCard(db:Db,s:{id:string;baby_id:string;plan_snapshot:unknown;summary:unknown},transcript:{role:string;content:string}[],reasons:string[],card?:CareCard|null,quick=false){
+ const {normalizeCard,cardText}=await import('./care-card');
+ const {data:existing}=await db.from('health_cards').select('id').eq('session_id',s.id).maybeSingle();if(existing)return {cardId:existing.id as string,summary:''};
+ let drafted=card??null;
+ if(!drafted&&!quick){try{drafted=(await draftSvaraSummary(transcript,s.plan_snapshot)).card;}catch(e){console.error('emergency draft failed',e instanceof Error?e.message:'unknown');}}
+ const why=reasons.map(r=>r.trim()).filter(Boolean);
+ if(!drafted){const topics=answerTopics(transcript);drafted=normalizeCard({topics:topics.length?topics:[{title:'Urgent concern',finding:why.join('; ')||'Urgent danger sign reported',status:'Concern',quote:''}],priority:URGENT,summary:'Svara ended this check-in early because the caregiver reported a danger sign. The answers are shown as they were given.'});}
+ const rules=[...new Set([...why,...(drafted.rules??[])])].slice(0,8).map(l=>l.slice(0,90));
+ const final:CareCard={...drafted,priority:URGENT,priorityReason:(rules.join('; ')||'Urgent danger sign reported').slice(0,300),rules};
+ const text=JSON.stringify(final).slice(0,5000);
+ const prev=((s.summary??{}) as Record<string,Json>);const flag=(prev['emergency']??emergencyFlag(rules)) as Json;
+ const scoring={source:'triage_rules',priority:URGENT,reason:final.priorityReason,rules,emergency:true,note:'Sent automatically without caregiver review because a Priority danger sign was reported. The family was told to go to a hospital; the nurse confirms.'};
+ check((await db.from('checkin_sessions').update({transcript:transcript as NonNullable<Json>,summary:{...prev,summary:text,card:final,scoring,emergency:flag} as Json}).eq('id',s.id)).error);
+ const {data:cardId,error}=await db.rpc('confirm_svara_card',{p_session:s.id,p_baby:s.baby_id,p_summary:text});check(error);
+ if(cardId){
+  const category=final.topics.filter(t=>t.status!=='Not discussed').map(t=>t.title).join(', ').slice(0,100)||'Check-in';
+  check((await db.from('health_cards').update({priority:URGENT,category,observation:'Clinician attention requested',scoring_result:scoring as Json}).eq('id',cardId as unknown as string)).error);
+  await db.from('care_events').update({summary:cardText(final).slice(0,2000)}).eq('baby_id',s.baby_id).eq('summary',text);
+  // The stored approval marker must stay truthful: nobody approved this card.
+  await db.from('checkin_sessions').update({summary:{...prev,summary:text,card:final,scoring,emergency:flag,caregiverConfirmed:false,autoSent:'emergency'} as Json}).eq('id',s.id);
+ }
+ return {cardId:(cardId??null) as string|null,summary:text};
+}
+
+const lineSchema=z.array(z.object({role:z.enum(['user','bot']),content:z.string().min(1).max(6000)})).max(200);
+/** Runs after each answer during a website conversation. Saves what was said and reports the Priority rules that match. */
+export const screenSvaraEmergency=createServerFn({method:'POST'}).inputValidator(z.object({sessionId:z.string().uuid(),lines:lineSchema})).handler(async({data})=>{
+ const auth=await authorized('caregiver');await limit(`screen:${auth.tokenHash.slice(0,32)}`,LIMITS.screening,'safety checks');
+ const {data:s,error}=await auth.db.from('checkin_sessions').select('*').eq('id',data.sessionId).eq('baby_id',auth.caregiverProfileId??'').single();check(error);if(!s)throw new Error('Check-in unavailable.');
+ // The voice agent's own answer tool may already have found the emergency and sent the card.
+ const saved=storedEmergency(s.summary);if(saved.length)return {reasons:saved};
+ if(s.status==='submitted')throw new Error('Check-in unavailable.');
+ check((await auth.db.from('checkin_sessions').update({transcript:data.lines as NonNullable<Json>}).eq('id',s.id)).error);
+ let reasons:string[]=[];
+ // A failed check never interrupts the conversation; the finished Health Card is checked against the same rules again.
+ try{reasons=await screenSvaraLines(data.lines,s.plan_snapshot);}catch(e){console.error('emergency screening failed',e instanceof Error?e.message:'unknown');}
+ if(reasons.length)check((await auth.db.from('checkin_sessions').update({summary:{...((s.summary??{}) as Record<string,Json>),emergency:emergencyFlag(reasons)} as Json}).eq('id',s.id)).error);
+ return {reasons};
+});
+/** Sends the card to the nurse after an emergency. Refused unless the server itself found the emergency on this check-in. */
+export const sendSvaraEmergency=createServerFn({method:'POST'}).inputValidator(z.object({sessionId:z.string().uuid()})).handler(async({data})=>{
+ const auth=await authorized('caregiver');const {data:s,error}=await auth.db.from('checkin_sessions').select('*').eq('id',data.sessionId).eq('baby_id',auth.caregiverProfileId??'').single();check(error);if(!s)throw new Error('Check-in unavailable.');
+ const reasons=storedEmergency(s.summary);if(!reasons.length)throw new Error('No urgent sign was found in this check-in.');
+ const {transcriptSchema}=await import('./svara-session-domain');const transcript=transcriptSchema.parse(s.transcript);
+ const sent=await sendEmergencyCard(auth.db,s,transcript,reasons);return {ok:true,cardId:sent.cardId,reasons};
+});
+/** Nearest hospitals to the caregiver, from OpenStreetMap. The location is used for this one search and never stored. */
+export const findNearestHospital=createServerFn({method:'POST'}).inputValidator(z.object({lat:z.number().min(-90).max(90),lng:z.number().min(-180).max(180)})).handler(async({data}):Promise<{hospitals:Hospital[]}>=>{
+ const auth=await authorized('caregiver');await limit(`places:${auth.tokenHash.slice(0,32)}`,LIMITS.places,'hospital searches');
+ if(!validPoint(data))return {hospitals:[]};
+ const started=Date.now(),agent={'User-Agent':'NayuvaHealth/1.0 (newborn care emergency lookup)'};
+ // Public OpenStreetMap search servers come and go, so several are tried, each for a few seconds only.
+ const servers=['https://overpass.openstreetmap.fr/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.osm.jp/api/interpreter'];
+ for(const metres of [8000,30000])for(const url of servers){
+  if(Date.now()-started>9000)break;
+  try{const res=await fetch(url,{method:'POST',headers:{...agent,'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(hospitalQuery(data,metres)),signal:AbortSignal.timeout(4000)});
+   if(!res.ok)continue;const hospitals=nearestHospitals(await res.json(),data);if(hospitals.length)return {hospitals};break;
+  }catch{/* try the next server */}
+ }
+ // Second source: the same map data through a place search. It has no phone numbers, but it still gives a name and a route.
+ try{const res=await fetch(`https://photon.komoot.io/api/?q=hospital&lat=${data.lat.toFixed(4)}&lon=${data.lng.toFixed(4)}&limit=30&osm_tag=amenity:hospital&location_bias_scale=0.1&zoom=14`,{headers:agent,signal:AbortSignal.timeout(4000)});
+  if(res.ok){const hospitals=placeSearchHospitals(await res.json(),data);if(hospitals.length)return {hospitals};}
+ }catch{/* the family's own hospital is shown instead */}
+ return {hospitals:[]};
+});

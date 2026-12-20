@@ -8,21 +8,24 @@ import { Button } from '@/components/ui/button';
 import { SvaraVoice, type Line } from './svara-voice';
 import { LekhaDocument } from './lekha-document';
 import { CardGeneration } from './card-generation';
+import { EmergencyCard } from './emergency-card';
 import { SvaraAnimation } from './svara-animation';
 import { DemoGuide, SecureNote } from './demo-guide';
 import { parseCard } from '@/lib/care-card';
 import { SVARA_LANGUAGE_LABELS } from '@/lib/svara-languages';
-import { prepareSvaraSession, saveSvaraTranscript, saveSvaraPhone, summarizeSvaraSession, confirmSvaraSession, getSvaraCallStatus } from '@/lib/care.functions';
+import { prepareSvaraSession, saveSvaraTranscript, saveSvaraPhone, summarizeSvaraSession, confirmSvaraSession, getSvaraCallStatus, screenSvaraEmergency, sendSvaraEmergency } from '@/lib/care.functions';
 
 type Session = Awaited<ReturnType<typeof prepareSvaraSession>>;
-type Stage = 'choose' | 'web' | 'phone' | 'generating' | 'review' | 'success';
+type Stage = 'choose' | 'web' | 'phone' | 'generating' | 'review' | 'success' | 'emergency';
+type Urgent = { reasons: string[]; sent: 'sending' | 'sent' | 'failed' };
 const STEPS = ['Reading your conversation with Svara', 'Matching each answer to your Care Plan topics', 'Writing short, clear findings per topic', 'Suggesting a review category for your care team', 'Laying out your Health Card'];
 const ACTIVE = ['initiating', 'call_placed', 'in_progress'];
 const CALL_TEXT: Record<string, string> = { initiating: 'Placing your call…', call_placed: 'Your phone is ringing. Please answer to begin.', in_progress: "Thanks for picking up the call. I'll record everything that you say, just so I can convert it into a structured health card that can be sent to the care team.", completed: 'Call ended. Preparing your Health Card…', completed_no_transcript: 'The call ended too early, so no Health Card was created.', no_answer: 'The call was not answered.', busy: 'Your line was busy.', failed: 'The call could not be completed.' };
 export const formatMobile = (d: string) => (d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d);
 
-export function SvaraWorkspace({ due, onSaved }: { due: boolean; onSaved: () => void }) {
-  const prepare = useServerFn(prepareSvaraSession), persist = useServerFn(saveSvaraTranscript), phoneSave = useServerFn(saveSvaraPhone), summarize = useServerFn(summarizeSvaraSession), confirm = useServerFn(confirmSvaraSession), callStatusFn = useServerFn(getSvaraCallStatus);
+export function SvaraWorkspace({ due, onSaved, settings }: { due: boolean; onSaved: () => void; settings: Record<string, string> }) {
+  const prepare = useServerFn(prepareSvaraSession), persist = useServerFn(saveSvaraTranscript), phoneSave = useServerFn(saveSvaraPhone), summarize = useServerFn(summarizeSvaraSession), confirm = useServerFn(confirmSvaraSession), callStatusFn = useServerFn(getSvaraCallStatus), screenFn = useServerFn(screenSvaraEmergency), urgentSend = useServerFn(sendSvaraEmergency);
+  const [urgent, setUrgent] = useState<Urgent | null>(null);
   const navigate = useNavigate();
   const [stage, setStage] = useState<Stage>('choose');
   const [open, setOpen] = useState<'web' | 'phone' | null>(null);
@@ -44,7 +47,8 @@ export function SvaraWorkspace({ due, onSaved }: { due: boolean; onSaved: () => 
 
   // Keep polling during the writing animation: the webhook prepares a draft, never sends it.
   useEffect(() => {
-    if ((stage !== 'phone' && !(stage === 'generating' && last === 'phone')) || !session) return;
+    const waitingOnCall = stage === 'emergency' && last === 'phone' && urgent?.sent === 'sending';
+    if ((stage !== 'phone' && !(stage === 'generating' && last === 'phone') && !waitingOnCall) || !session) return;
     let cancelled = false;
     let polling = false;
     const poll = async () => {
@@ -53,6 +57,8 @@ export function SvaraWorkspace({ due, onSaved }: { due: boolean; onSaved: () => 
       try {
       const r = await callStatusFn({ data: { sessionId: session.sessionId } });
       if (cancelled) return;
+      // An urgent finding takes over the screen at once, even while the call is still connected.
+      if (r.emergency.length) { const sent = r.status === 'submitted'; if (sent) onSaved(); setUrgent({ reasons: r.emergency, sent: sent ? 'sent' : 'sending' }); setStage('emergency'); return; }
       if (r.status === 'submitted') { onSaved(); setStage('success'); return; }
       setCall(r.callStatus);
       if (r.callStatus === 'completed_no_transcript') {
@@ -69,7 +75,7 @@ export function SvaraWorkspace({ due, onSaved }: { due: boolean; onSaved: () => 
     void poll();
     const t = setInterval(() => { void poll(); }, 1000);
     return () => { cancelled = true; clearInterval(t); };
-  }, [stage, session, last, callStatusFn, onSaved]);
+  }, [stage, session, last, callStatusFn, onSaved, urgent?.sent]);
 
   const onTranscript = useCallback((v: Line[]) => { lines.current = v; }, []);
   useEffect(() => { if (stage !== 'web' || !session) return; const t = setInterval(() => { if (lines.current.length) void persist({ data: { sessionId: session.sessionId, lines: lines.current } }).catch(() => {}); }, 5000); return () => clearInterval(t); }, [stage, session, persist]);
@@ -84,18 +90,35 @@ export function SvaraWorkspace({ due, onSaved }: { due: boolean; onSaved: () => 
     try { const s = await prepare({ data: { channel: 'phone', language } }); setSession(s); const r = await phoneSave({ data: { sessionId: s.sessionId, phone: `+91${digits}`, consent: true } }); setCall(r.status); setCallSince(Date.now()); setStage('phone'); }
     catch (e) { setError(e instanceof Error ? e.message : 'The call could not be placed.'); } finally { setBusy(false); }
   }
+  // Website conversation: the safety check after each answer, and what happens when it finds something urgent.
+  const screen = useCallback(async (ls: Line[]) => { const s = session; if (!s) return []; return (await screenFn({ data: { sessionId: s.sessionId, lines: ls.map(({ role, content }) => ({ role, content })) } })).reasons; }, [session, screenFn]);
+  const alertTeam = useCallback(async (reasons: string[]) => {
+    const s = session; if (!s) return;
+    setUrgent({ reasons, sent: 'sending' });
+    try { await urgentSend({ data: { sessionId: s.sessionId } }); setUrgent({ reasons, sent: 'sent' }); onSaved(); }
+    catch { setUrgent({ reasons, sent: 'failed' }); }
+  }, [session, urgentSend, onSaved]);
+  const onEmergency = useCallback((reasons: string[]) => { setStage('emergency'); void alertTeam(reasons); }, [alertTeam]);
+  // The voice agent's own answer tool can find the emergency first; then the card is already with the nurse.
+  const alreadyUrgent = useCallback(async () => {
+    const s = session; if (!s) return false;
+    try { const r = await callStatusFn({ data: { sessionId: s.sessionId } }); if (!r.emergency.length) return false; onEmergency(r.emergency); return true; } catch { return false; }
+  }, [session, callStatusFn, onEmergency]);
   const onEnded = useCallback(() => { void (async () => {
     const s = session; if (!s) return;
+    if (await alreadyUrgent()) return;
     const transcript = lines.current;
     if (!transcript.some((l) => l.role === 'user')) { setStage('choose'); setError('No answers were recorded. Please start the check-in again when you are ready.'); return; }
     setStage('generating'); const started = Date.now();
     try {
       await persist({ data: { sessionId: s.sessionId, lines: transcript, interrupted: false } });
       const r = await summarize({ data: { sessionId: s.sessionId } });
+      // The finished card came out Priority: it has already gone to the nurse, so skip the review step.
+      if (r.emergency) { setSummary(r.summary); onSaved(); setUrgent({ reasons: r.reasons, sent: 'sent' }); setStage('emergency'); return; }
       await new Promise((ok) => setTimeout(ok, Math.max(0, 5600 - (Date.now() - started))));
       setSummary(r.summary); setApproved(false); setStage('review');
     } catch (e) { setStage('choose'); setError(e instanceof Error ? e.message : 'Your Health Card could not be prepared. Please try again.'); }
-  })(); }, [session, persist, summarize]);
+  })(); }, [session, persist, summarize, onSaved, alreadyUrgent]);
 
   async function send() {
     if (!session) return; setBusy(true); setError('');
@@ -106,11 +129,12 @@ export function SvaraWorkspace({ due, onSaved }: { due: boolean; onSaved: () => 
   const card = parseCard(summary);
   const phoneValid = /^[6-9]\d{9}$/.test(digits);
 
-  const onAbandoned = useCallback(() => {
+  const onAbandoned = useCallback(() => { void (async () => {
     const s = session;
+    if (await alreadyUrgent()) return;
     if (s && lines.current.length) void persist({ data: { sessionId: s.sessionId, lines: lines.current, interrupted: true } }).catch(() => {});
     setStage('choose'); setOpen('web'); setError('The conversation ended too early, so no Health Card was created. Start again when you are ready.');
-  }, [session, persist]);
+  })(); }, [session, persist, alreadyUrgent]);
 
   // Caregiver rejects the draft: discard it and talk to Svara again from a fresh transcript.
   async function redo() {
@@ -119,7 +143,8 @@ export function SvaraWorkspace({ due, onSaved }: { due: boolean; onSaved: () => 
     catch (e) { setError(e instanceof Error ? e.message : 'Could not restart. Please try again.'); } finally { setBusy(false); }
   }
 
-  if (stage === 'web' && session) return <SvaraVoice profileId={session.profileId} context={session.context} babyName={session.babyName} onTranscript={onTranscript} onEnded={onEnded} onCancel={onAbandoned} />;
+  if (stage === 'web' && session) return <SvaraVoice profileId={session.profileId} context={session.context} babyName={session.babyName} onTranscript={onTranscript} onEnded={onEnded} onCancel={onAbandoned} screen={screen} onEmergency={onEmergency} />;
+  if (stage === 'emergency' && urgent) return <EmergencyCard babyName={session?.babyName ?? 'your baby'} reasons={urgent.reasons} sent={urgent.sent} settings={settings} speak={last === 'web'} language={language} onRetry={() => void alertTeam(urgent.reasons)} onDone={() => void navigate({ to: '/caregiver/$section', params: { section: 'home' } })} />;
 
   return <div className="svara-stage">
     {error && <HaloNotification title="Svara" message={error} duration={7000} onClose={() => setError('')} action={stage === 'choose' && last ? { label: last === 'web' ? 'Talk to Svara again' : 'Call me again', disabled: busy || (last === 'phone' && !(phoneValid && consent)), onClick: () => void (last === 'web' ? startWeb() : startPhone()) } : undefined} />}
