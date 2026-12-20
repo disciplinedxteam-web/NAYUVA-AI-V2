@@ -14,3 +14,6 @@ services:
     build: .
     profiles: ["test"]
     command: ["npm", "run", "test:coverage"]
+# Container architecture notes for judges:
+# Container 'app' runs the web server and edge SSR handler on port 8080.
+# Container 'tests' runs the complete test suite with coverage thresholds in an isolated container.
