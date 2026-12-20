@@ -119,6 +119,12 @@ Measured over the backend and logic: everything in `src/lib/` (rules, server fun
 13. The admin is shut out of patient records but sees each step in the audit trail.
 14. Signing out ends the session on the server.
 
+### Clinical Safety & Privacy Principles
+
+- **Zero Autonomous Prescriptions:** AI models (Svara, Sutra, Lekha) extract reported facts only; all diagnosis, triage validation, and care plan edits remain 100% human-authorized.
+- **Zero Real Patient Data:** All demo profiles, medical histories, and phone numbers are synthetic test records.
+- **Deterministic Triage Safety:** Emergency triggers (e.g., respiratory distress, hypothermia) evaluate on deterministic rule sets before any model inference.
+
 The sign-in, role checks, input checks, triage rules, audit trail and report maths in this test are the app's own code. Four outside edges are replaced by in-memory stand-ins (`src/test/helpers/care-harness.ts`): the framework's request transport, the browser cookie jar, the database, and the Sarvam AI service. It does not drive a real browser or place a real call.
 
 ## Performance: check-in under 2 minutes
